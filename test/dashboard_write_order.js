@@ -83,7 +83,7 @@ const PANEL_FNS = ['txnsSignature', 'adoptTxns', 'ackTxns', 'spliceAt', 'history
   'finishRowWrite', 'sendRowDelete', 'sendRowPatches', 'maybeRefresh', 'resumeRowWrites', 'cancelRowWrites',
   'textDraft', 'draftValue', 'captureDraft', 'hasActiveComposition',
   'textWriteQueue', 'textInputMatches', 'syncTextCopies', 'nextTextRequestToken',
-  'beginComposition', 'endComposition', 'cancelTextDraft', 'consumeTextCancel',
+  'markComposition', 'releaseComposition', 'beginComposition', 'endComposition', 'cancelTextDraft', 'consumeTextCancel',
   'isImeKeyEvent', 'handleTextKeydown', 'normalizedTextValue', 'issueTextSave', 'drainTextWrite',
   'saveTextDraft', 'trySendRowCommit', 'commitRow', 'applySplit', 'bulkPost',
   'submitAdd', 'openDelModal', 'confirmDelete', 'cancelDeleteIntent', 'trySendDelete', 'closeDelModal', 'closeAddModal',
