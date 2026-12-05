@@ -1677,6 +1677,9 @@
       COMPOSITION_FLUSH_SCHEDULED=false, TEXT_ROW_SERIAL=0, TEXT_REMOVED_ROW_KEYS={},
       PENDING_ADD_ROWS={}, ROW_ACTIVE_WRITES={}, ROW_DELETE_INTENTS={},
       ROW_WRITE_QUEUE={active:null,items:[]};
+  // The search box (#q) joins the same composition guard without a text draft (#105). Merchant
+  // keys are '<rowKey>\u001f<field>' with field 'merchant', so this fixed key can never equal one.
+  var SEARCH_COMPOSITION_KEY='search\u001fq';
   function ensureTextRowKey(t){
     if(t&&!t._textKey) t._textKey='text-row-'+(++TEXT_ROW_SERIAL);
     return t?t._textKey:'';
@@ -1890,11 +1893,11 @@
     }
     return false;
   }
-  function beginComposition(id,field,value){
-    captureDraft(id,field,value); ACTIVE_COMPOSITIONS[draftKey(id,field)]=true;
-  }
-  function endComposition(id,field,value){
-    captureDraft(id,field,value); delete ACTIVE_COMPOSITIONS[draftKey(id,field)];
+  // The guard's mark/release half, usable without a text draft: the merchant field wraps it with
+  // captureDraft(), the search box (#q) calls it directly so typing a query never writes a draft.
+  function markComposition(key){ ACTIVE_COMPOSITIONS[key]=true; }
+  function releaseComposition(key){
+    delete ACTIVE_COMPOSITIONS[key];
     // Chromium may dispatch a final input event after compositionend. Flush on the next task so
     // that event updates the app-owned draft before render() detaches the native IME node.
     if(!hasActiveComposition()&&PENDING_REPAINT&&!COMPOSITION_FLUSH_SCHEDULED){
@@ -1904,6 +1907,12 @@
         if(!hasActiveComposition()&&PENDING_REPAINT){ PENDING_REPAINT=false; repaint(); }
       },0);
     }
+  }
+  function beginComposition(id,field,value){
+    captureDraft(id,field,value); markComposition(draftKey(id,field));
+  }
+  function endComposition(id,field,value){
+    captureDraft(id,field,value); releaseComposition(draftKey(id,field));
   }
   function cancelTextDraft(id,field){
     var key=draftKey(id,field), d=TEXT_DRAFTS[key], t=textTxn(id);
@@ -3545,6 +3554,47 @@
     var so=document.getElementById('settingsOverlay'), list=document.getElementById('settings-category-list');
     if(so&&so.classList&&so.classList.contains('on')&&!CATEGORY_DRAG&&list&&!(list.contains&&list.contains(document.activeElement))) renderSettingsCategories();
   }
+  // ---------- search box (#q): composition-aware handlers (#105) ----------
+  // Every repaint replaces #q, which kills a native IME composition, so the box joins the shared
+  // composition guard: while it composes, repaint() only records a pending repaint, and the
+  // committed text renders once on the next task after compositionend.
+  function onSearchInput(){
+    state.q=this.value;
+    // A flush queued by compositionend renders this value; repainting now as well would render
+    // twice (Chromium dispatches a trailing input after compositionend).
+    if(COMPOSITION_FLUSH_SCHEDULED) return;
+    repaint();
+  }
+  function onSearchCompositionStart(){
+    state.q=this.value; markComposition(SEARCH_COMPOSITION_KEY);
+  }
+  function onSearchCompositionEnd(){
+    // A late event from a #q that render() already replaced must not release a newer mark.
+    if(this.isConnected===false) return;
+    state.q=this.value;
+    // Hold the mark while requesting, so the request is recorded as pending, then release it:
+    // the release schedules the single next-task flush.
+    markComposition(SEARCH_COMPOSITION_KEY); repaint(); releaseComposition(SEARCH_COMPOSITION_KEY);
+  }
+  function onSearchBlur(){
+    if(this.isConnected===false) return;
+    // Secondary stuck-mark safety for a box that loses focus without a compositionend.
+    if(ACTIVE_COMPOSITIONS[SEARCH_COMPOSITION_KEY]) releaseComposition(SEARCH_COMPOSITION_KEY);
+  }
+  function onSearchKeydown(e){
+    // Escape or Enter while composing belongs to the IME (cancel or commit), not to the search.
+    if(isImeKeyEvent(e)) return;
+    if(e.key==='Escape'){ e.preventDefault(); state.q=''; render(); }
+  }
+  /** attach() binds a NEW #q after every render(): the composing node is gone, and browsers do not
+   *  reliably fire blur or compositionend on a removed node. Clear its stranded mark, and, when
+   *  nothing else composes, the pending repaint the render that just ran has satisfied. A merchant
+   *  mark alone is left untouched. */
+  function resetSearchComposition(){
+    if(!ACTIVE_COMPOSITIONS[SEARCH_COMPOSITION_KEY]) return;
+    delete ACTIVE_COMPOSITIONS[SEARCH_COMPOSITION_KEY];
+    if(!hasActiveComposition()) PENDING_REPAINT=false;
+  }
   function attach(){
     var app=document.getElementById('app');
     app.querySelectorAll('.tabs button').forEach(function(b){ b.onclick=function(){ state.tab=this.getAttribute('data-tab'); openRow=null; openProject=null; openHeatDay=null; render(); }; });
@@ -3632,8 +3682,13 @@
     if(q){
       // Focus and caret used to be restored here by hand; repaint() now does that for every
       // control by identity, so this is the same behaviour without a second bespoke copy.
-      q.oninput=function(){ state.q=this.value; repaint(); };
-      q.onkeydown=function(e){ if(e.key==='Escape'){ e.preventDefault(); state.q=''; render(); } };
+      // Typing still repaints through repaint() (onSearchInput), which defers while composing.
+      resetSearchComposition();
+      q.oninput=onSearchInput;
+      q.oncompositionstart=onSearchCompositionStart;
+      q.oncompositionend=onSearchCompositionEnd;
+      q.onblur=onSearchBlur;
+      q.onkeydown=onSearchKeydown;
     }
     app.querySelectorAll('.row-card').forEach(function(c){ c.onclick=function(e){ if(e.target.id==='q')return; var n=this.getAttribute('data-row'); openRow=(openRow===n)?null:n; openCategoryTxn=null; openSplit=null; render(); }; });
     app.querySelectorAll('[data-category-txn]').forEach(function(b){ b.onclick=function(e){ e.stopPropagation(); var id=this.getAttribute('data-category-txn'); openCategoryTxn=(openCategoryTxn===id)?null:id; openSplit=null; render(); }; });
