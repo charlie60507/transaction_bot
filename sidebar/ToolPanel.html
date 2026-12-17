@@ -1677,9 +1677,7 @@
       COMPOSITION_FLUSH_SCHEDULED=false, TEXT_ROW_SERIAL=0, TEXT_REMOVED_ROW_KEYS={},
       PENDING_ADD_ROWS={}, ROW_ACTIVE_WRITES={}, ROW_DELETE_INTENTS={},
       ROW_WRITE_QUEUE={active:null,items:[]};
-  // The search box (#q) joins the same composition guard without a text draft (#105). Merchant
-  // keys are '<rowKey>\u001f<field>' with field 'merchant', so this fixed key can never equal one.
-  var SEARCH_COMPOSITION_KEY='search\u001fq';
+  var searchComposing=false;
   function ensureTextRowKey(t){
     if(t&&!t._textKey) t._textKey='text-row-'+(++TEXT_ROW_SERIAL);
     return t?t._textKey:'';
@@ -1893,8 +1891,6 @@
     }
     return false;
   }
-  // The guard's mark/release half, usable without a text draft: the merchant field wraps it with
-  // captureDraft(), the search box (#q) calls it directly so typing a query never writes a draft.
   function markComposition(key){ ACTIVE_COMPOSITIONS[key]=true; }
   function releaseComposition(key){
     delete ACTIVE_COMPOSITIONS[key];
@@ -2148,10 +2144,8 @@
   }
 
   /**
-   * render(), without losing where you were. render() ends in innerHTML on #app, which destroys
-   * every descendant, so focus falls back to <body> on every repaint. The search box used to
-   * restore its own focus and caret by hand — this is that restoration generalised to the
-   * focused control's identity AND to which copy of it had focus, plus the window scroll offset,
+   * Preserve the replaced controls' focus and selection across render(), including which copy
+   * had focus. The mounted search input retains its own native selection. Restore scroll too,
    * so the repaints that genuinely remain do not move the page under the owner. A row whose id
    * the edit itself changed cannot be found again; that control loses focus exactly as it does
    * today, and so does one whose copy count changed under it — the first match is the fallback.
@@ -2160,7 +2154,7 @@
     if(hasActiveComposition()){ PENDING_REPAINT=true; return; }
     var doc=(typeof document!=='undefined')?document:null;
     var el=doc?doc.activeElement:null;
-    var key=focusKey(el), sel=null;
+    var key=el&&el.id==='q'?null:focusKey(el), sel=null;
     // The typeof probe belongs INSIDE the try, not in the condition guarding it: Chromium throws
     // InvalidStateError when selectionStart is merely READ on an input whose type does not support
     // selection, and the controls this page repaints under are exactly those — the 金額 corrector
@@ -3534,9 +3528,19 @@
     // The badge counts every pending row of any date, so it waits for the whole history.
     var inboxSub = !HISTORY.complete ? historyWaitText() : (nPend ? '<span class="cnt">'+nPend+'</span>' : '');
     var settingsIcon='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
-    var h='<div class="head"><div class="head-top"><span class="title-row"><span class="title">交易 Dashboard</span>'+sheetLink()+'</span><span class="head-actions"><button class="settingsbtn" data-settings aria-label="開啟設定" title="設定">'+settingsIcon+'</button><button class="addbtn" data-add aria-label="新增交易">＋ 新增</button></span></div>'
-      +'<div class="head-search">'+headSearch()+'</div>'
-      +(isInbox?'':periodControls())
+    if(!document.getElementById('dashboard-content')){
+      document.getElementById('app').innerHTML='<div class="head"><div class="head-top"><span class="title-row"><span class="title">交易 Dashboard</span>'+sheetLink()+'</span><span class="head-actions"><button class="settingsbtn" data-settings aria-label="開啟設定" title="設定">'+settingsIcon+'</button><button class="addbtn" data-add aria-label="新增交易">＋ 新增</button></span></div>'
+        +'<div class="head-search">'+headSearch()+'</div><div id="dashboard-controls"></div></div>'
+        +'<div id="dashboard-content"></div>';
+      var q=document.getElementById('q');
+      q.oninput=onSearchInput;
+      q.onsearch=onSearchInput;
+      q.oncompositionstart=onSearchCompositionStart;
+      q.oncompositionend=onSearchCompositionEnd;
+      q.onblur=onSearchBlur;
+      q.onkeydown=onSearchKeydown;
+    }
+    var h=(isInbox?'':periodControls())
       +'<div class="tabs">'+tb('analysis','總覽','')+tb('trend','趨勢','')+tb('inbox','待記帳',inboxSub)+'</div>';
     if(isInbox){
       h+='<div class="controls"><span class="seg" role="group" aria-label="範圍"><button type="button" data-iscope="all" aria-pressed="'+(state.inboxScope==='all')+'">全部</button><button type="button" data-iscope="year" aria-pressed="'+(state.inboxScope==='year')+'">本年</button></span>'
@@ -3545,55 +3549,40 @@
     }
     // A failed background history read keeps one retry control in view whatever the tab.
     if(!HISTORY.complete&&HISTORY.failed) h+='<div class="hint">完整歷史載入失敗:'+esc(HISTORY.failed)+' · 需要完整歷史的數字暫不顯示'+historyRetry()+'</div>';
-    h+='</div>';
-    h+= String(state.q||'').trim() ? searchPanel(state.q)
+    document.getElementById('dashboard-controls').innerHTML=h;
+    h= String(state.q||'').trim() ? searchPanel(state.q)
       : (tab==='analysis' ? periodTab() : (tab==='trend' ? trendTab() : (tab==='inbox' ? inboxTab() : periodTab())));
     h+='<div class="footer">即時讀取自 Transactions · 冷石板深色</div>';
-    document.getElementById('app').innerHTML=h; attach();
+    document.getElementById('dashboard-content').innerHTML=h; attach();
     // An open Settings sheet follows the page: its 專案 switches wait for the whole history.
     var so=document.getElementById('settingsOverlay'), list=document.getElementById('settings-category-list');
     if(so&&so.classList&&so.classList.contains('on')&&!CATEGORY_DRAG&&list&&!(list.contains&&list.contains(document.activeElement))) renderSettingsCategories();
   }
-  // ---------- search box (#q): composition-aware handlers (#105) ----------
-  // Every repaint replaces #q, which kills a native IME composition, so the box joins the shared
-  // composition guard: while it composes, repaint() only records a pending repaint, and the
-  // committed text renders once on the next task after compositionend.
-  function onSearchInput(){
+  // The mounted input owns the native draft. Results use the last committed value.
+  function onSearchInput(e){
+    if(searchComposing||(e&&e.isComposing)||state.q===this.value) return;
     state.q=this.value;
-    // A flush queued by compositionend renders this value; repainting now as well would render
-    // twice (Chromium dispatches a trailing input after compositionend).
-    if(COMPOSITION_FLUSH_SCHEDULED) return;
     repaint();
   }
   function onSearchCompositionStart(){
-    state.q=this.value; markComposition(SEARCH_COMPOSITION_KEY);
+    searchComposing=true;
   }
   function onSearchCompositionEnd(){
-    // A late event from a #q that render() already replaced must not release a newer mark.
-    if(this.isConnected===false) return;
-    state.q=this.value;
-    // Hold the mark while requesting, so the request is recorded as pending, then release it:
-    // the release schedules the single next-task flush.
-    markComposition(SEARCH_COMPOSITION_KEY); repaint(); releaseComposition(SEARCH_COMPOSITION_KEY);
+    searchComposing=false;
+    // Some engines deliver the final input after compositionend.
+    var q=this;
+    setTimeout(function(){ onSearchInput.call(q); },0);
   }
   function onSearchBlur(){
-    if(this.isConnected===false) return;
-    // Secondary stuck-mark safety for a box that loses focus without a compositionend.
-    if(ACTIVE_COMPOSITIONS[SEARCH_COMPOSITION_KEY]) releaseComposition(SEARCH_COMPOSITION_KEY);
+    searchComposing=false;
   }
   function onSearchKeydown(e){
-    // Escape or Enter while composing belongs to the IME (cancel or commit), not to the search.
-    if(isImeKeyEvent(e)) return;
-    if(e.key==='Escape'){ e.preventDefault(); state.q=''; render(); }
-  }
-  /** attach() binds a NEW #q after every render(): the composing node is gone, and browsers do not
-   *  reliably fire blur or compositionend on a removed node. Clear its stranded mark, and, when
-   *  nothing else composes, the pending repaint the render that just ran has satisfied. A merchant
-   *  mark alone is left untouched. */
-  function resetSearchComposition(){
-    if(!ACTIVE_COMPOSITIONS[SEARCH_COMPOSITION_KEY]) return;
-    delete ACTIVE_COMPOSITIONS[SEARCH_COMPOSITION_KEY];
-    if(!hasActiveComposition()) PENDING_REPAINT=false;
+    if(searchComposing||isImeKeyEvent(e)) return;
+    if(e.key==='Escape'){
+      e.preventDefault();
+      this.value='';
+      onSearchInput.call(this);
+    }
   }
   function attach(){
     var app=document.getElementById('app');
@@ -3678,18 +3667,6 @@
       var k=this.getAttribute('data-dbulk');
       bulkPost(pendingTxns().filter(function(t){ return dayKeyOf(t)===k; }).map(function(t){ return t.id; }));
     }; });
-    var q=document.getElementById('q');
-    if(q){
-      // Focus and caret used to be restored here by hand; repaint() now does that for every
-      // control by identity, so this is the same behaviour without a second bespoke copy.
-      // Typing still repaints through repaint() (onSearchInput), which defers while composing.
-      resetSearchComposition();
-      q.oninput=onSearchInput;
-      q.oncompositionstart=onSearchCompositionStart;
-      q.oncompositionend=onSearchCompositionEnd;
-      q.onblur=onSearchBlur;
-      q.onkeydown=onSearchKeydown;
-    }
     app.querySelectorAll('.row-card').forEach(function(c){ c.onclick=function(e){ if(e.target.id==='q')return; var n=this.getAttribute('data-row'); openRow=(openRow===n)?null:n; openCategoryTxn=null; openSplit=null; render(); }; });
     app.querySelectorAll('[data-category-txn]').forEach(function(b){ b.onclick=function(e){ e.stopPropagation(); var id=this.getAttribute('data-category-txn'); openCategoryTxn=(openCategoryTxn===id)?null:id; openSplit=null; render(); }; });
     app.querySelectorAll('.row-card .drill').forEach(function(d){ d.onclick=function(e){ e.stopPropagation(); }; });

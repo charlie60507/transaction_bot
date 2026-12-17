@@ -264,6 +264,10 @@ VIEWS.push({ tab: 'analysis', scope: '2024-02', openHeatDay: '2024-2-10' });
 [['all', false], ['all', true], ['year', false], ['year', true]].forEach(([inboxScope, inboxDone]) => VIEWS.push({ tab: 'inbox', inboxScope, inboxDone }));
 ['全聯', '彙整', '390', '文字日期', '薪資'].forEach(q => VIEWS.push({ tab: 'analysis', scope: 'month', q }));
 
+function renderedDashboard(p) {
+  return p.nodes['dashboard-controls'].innerHTML + p.nodes['dashboard-content'].innerHTML;
+}
+
 function show(p, v) {
   Object.assign(p.state, { tab: 'analysis', scope: 'month', selYear: 2026, selMonth: 10, q: '', inboxScope: 'all', inboxDone: false,
     trendMode: 'all', trendWinEnd: null }, v);
@@ -272,7 +276,7 @@ function show(p, v) {
   p.openRow = null;
   p.render();
   // _textKey is a client-only row identity numbered in adoption order; it is not data.
-  return p.nodes.app.innerHTML.replace(/text-row-\d+/g, 'text-row');
+  return renderedDashboard(p).replace(/text-row-\d+/g, 'text-row');
 }
 const label = v => JSON.stringify(v);
 /** Only the tab's own content, without the header (whose inbox badge carries its own state). */
@@ -363,10 +367,10 @@ function testPartialViews() {
       Math.min(40, p.TXNS.filter(t => t.merchant.indexOf('全聯') >= 0).length), order + ': and lists the loaded matches');
 
     // The background read lands: one merge, one repaint, and every view equals a full load.
-    const before = p.nodes.app.innerHTML;
+    const before = renderedDashboard(p);
     const res = answerHistory(p, server);
     assert.ok(res.older, order + ': the page\'s rows were current, so the older rows came on their own');
-    assert.notStrictEqual(p.nodes.app.innerHTML, before, order + ': the page repaints once the history is in');
+    assert.notStrictEqual(renderedDashboard(p), before, order + ': the page repaints once the history is in');
     assertReload(p, server, order + ': after the background read');
     assertSameViews(p, ref, order + ': after the background read');
     // Baselines explicitly: the windowed medians equal the full load's.

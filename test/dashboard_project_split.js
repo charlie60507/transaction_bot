@@ -345,11 +345,15 @@ function booted(opts) {
   return p;
 }
 const scope = s => ({ month: { level: 'month', year: +s.split('-')[0], month: +s.split('-')[1] } }).month;
+function renderedDashboard(p) {
+  return p.nodes['dashboard-controls'].innerHTML + p.nodes['dashboard-content'].innerHTML;
+}
+
 function view(p, state, extra) {
   Object.assign(p.state, { tab: 'analysis', q: '' }, state);
   Object.assign(p, { openRow: null, openHeatDay: null, openProject: null }, extra || {});
   p.render();
-  return p.nodes.app.innerHTML;
+  return renderedDashboard(p);
 }
 
 // ---------------------------------------------------------------- 4. computation

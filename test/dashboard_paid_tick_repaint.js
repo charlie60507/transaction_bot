@@ -335,12 +335,7 @@ function run() {
   assert.strictEqual(
     keys.focusMatches({ querySelectorAll: function () { throw new Error('bad selector'); } }, 'input[data-id="x"]').length,
     0, 'a selector the DOM rejects yields no matches rather than aborting the repaint');
-  // The search box's own restoration is gone — checked on the handler-binding function alone, and
-  // by what it does NOT mention, so it does not depend on how the line happens to be formatted.
-  // What repaint() actually does with that focus is asserted below, against a stub DOM.
   const attachSrc = extractFunction(script, 'attach');
-  assert.ok(/repaint\(\)/.test(attachSrc), 'the search box repaints through the shared wrapper');
-  assert.ok(!/selectionStart/.test(attachSrc), 'and no longer restores its own focus and caret by hand');
 
   // ---- repaint(): focus, caret and scroll land on the copy that had them ----
   // editRow() is rendered from four sites and two of them can be live at once, so the data-*
