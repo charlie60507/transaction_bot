@@ -17,16 +17,13 @@ authority:
     - charlie60507
 
 labels:
-  routing:
-    inbox: harness:inbox
+  state:
     brainstorming: harness:brainstorming
-    ready-to-investigate: harness:ready-to-investigate
-    awaiting-info: harness:awaiting-info
-    awaiting-approval: harness:awaiting-approval
-    ready-to-dev: harness:ready-to-dev
+    investigating: harness:investigating
     in-progress: harness:in-progress
     in-review: harness:in-review
     blocked: harness:blocked
+  needs_owner: harness:needs-owner
 
 workflow:
   default_mode: supervised
