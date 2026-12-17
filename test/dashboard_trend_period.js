@@ -88,10 +88,14 @@ function fixture() {
   return rows;
 }
 
+function renderedDashboard(p) {
+  return p.nodes['dashboard-controls'].innerHTML + p.nodes['dashboard-content'].innerHTML;
+}
+
 function show(p, st) {
   Object.assign(p.state, st || {});
   p.render();
-  return p.nodes.app.innerHTML;
+  return renderedDashboard(p);
 }
 function trend(p) { return p.trendTab(); }
 function windowKeys(h) {
