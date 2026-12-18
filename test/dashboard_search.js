@@ -102,7 +102,7 @@ function runIme() {
   const h = loadFns([
     'render', 'attach', 'headSearch', 'searchPanel', 'searchHits', 'txnMatchesQuery', 'numericQuery',
     'repaint', 'hasActiveComposition', 'focusKey', 'focusMatches', 'focusIndex', 'isImeKeyEvent',
-    'onSearchInput', 'onSearchCompositionStart', 'onSearchCompositionEnd', 'onSearchBlur', 'onSearchKeydown'
+    'onSearchInput', 'onSearchCompositionStart', 'queueSearchSync', 'onSearchCompositionEnd', 'onSearchBlur', 'onSearchKeydown'
   ], {
     document: doc,
     setTimeout: function (fn) { timers.push(fn); },
@@ -135,13 +135,13 @@ function runIme() {
 
   fire('compositionstart');
   fire('input', 'ㄑ', { isComposing: true });
-  assert.strictEqual(h.state.q, '');
+  assert.strictEqual(h.state.q, 'ㄑ', 'composing input refreshes the results without replacing the field');
   h.repaint();
   h.render();
   assert.strictEqual(nodes.q, q);
   assert.strictEqual(doc.activeElement, q);
   assert.strictEqual(q.value, 'ㄑ');
-  assert.ok(content().includes('Dashboard overview'));
+  assert.ok(!content().includes('Dashboard overview'));
   fire('compositionend', '全');
   flush();
   assert.strictEqual(h.state.q, '全');
@@ -149,21 +149,38 @@ function runIme() {
 
   fire('compositionstart');
   fire('input', '全ㄌ');
-  assert.strictEqual(h.state.q, '全');
+  assert.strictEqual(h.state.q, '全ㄌ');
+  // Reproduce the observed failure: the selected characters are visible while
+  // the native input still reports composition and no compositionend has arrived.
+  fire('input', '全聯', { isComposing: true });
+  assert.strictEqual(h.state.q, '全聯');
+  assert.ok(content().includes('data-match="match"'), 'candidate selection shows results before composition ends');
   fire('compositionend', '全ㄌ');
-  assert.strictEqual(h.state.q, '全', 'the flush allows a final input to settle');
   fire('input', '全聯');
   flush();
-  assert.strictEqual(h.state.q, '全聯');
-  assert.ok(content().includes('data-match="match"'));
+  assert.strictEqual(h.state.q, '全聯', 'the final input wins over the queued composition callback');
 
   fire('input', '全聯ㄉ', { isComposing: true });
-  assert.strictEqual(h.state.q, '全聯', 'isComposing works without a start event');
+  assert.strictEqual(h.state.q, '全聯ㄉ', 'input remains synchronized even without a start event');
   fire('compositionend', '全聯');
   fire('input', 'latin');
   assert.strictEqual(h.state.q, 'latin');
   assert.ok(!content().includes('data-match="match"'));
+  // Some composition updates precede the changed DOM value and deliver no input.
+  fire('compositionstart');
+  fire('compositionupdate', '全ㄌ');
+  q.value = '全聯';
+  flush();
+  assert.strictEqual(h.state.q, '全聯');
+  assert.ok(content().includes('data-match="match"'));
+  fire('blur', '');
+  flush();
+  assert.strictEqual(h.state.q, '', 'blur reconciles a native value change without input');
+
+  fire('change', '全聯');
+  assert.strictEqual(h.state.q, '全聯', 'native change synchronizes the text');
   h.state.tab = 'trend';
+  fire('input', 'latin');
   fire('input', '');
   assert.ok(content().includes('Dashboard trends'));
 
