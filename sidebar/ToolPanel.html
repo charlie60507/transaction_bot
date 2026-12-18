@@ -3535,7 +3535,9 @@
       var q=document.getElementById('q');
       q.oninput=onSearchInput;
       q.onsearch=onSearchInput;
+      q.onchange=onSearchInput;
       q.oncompositionstart=onSearchCompositionStart;
+      q.oncompositionupdate=queueSearchSync;
       q.oncompositionend=onSearchCompositionEnd;
       q.onblur=onSearchBlur;
       q.onkeydown=onSearchKeydown;
@@ -3558,23 +3560,28 @@
     var so=document.getElementById('settingsOverlay'), list=document.getElementById('settings-category-list');
     if(so&&so.classList&&so.classList.contains('on')&&!CATEGORY_DRAG&&list&&!(list.contains&&list.contains(document.activeElement))) renderSettingsCategories();
   }
-  // The mounted input owns the native draft. Results use the last committed value.
-  function onSearchInput(e){
-    if(searchComposing||(e&&e.isComposing)||state.q===this.value) return;
+  // The input stays mounted across rendering, so even a composing input can refresh
+  // results safely. Some mobile keyboards keep composition active after selecting text.
+  function onSearchInput(){
+    if(state.q===this.value) return;
     state.q=this.value;
     repaint();
   }
   function onSearchCompositionStart(){
     searchComposing=true;
   }
-  function onSearchCompositionEnd(){
-    searchComposing=false;
-    // Some engines deliver the final input after compositionend.
+  function queueSearchSync(){
+    // Composition events may precede the native value update.
     var q=this;
     setTimeout(function(){ onSearchInput.call(q); },0);
   }
+  function onSearchCompositionEnd(){
+    searchComposing=false;
+    queueSearchSync.call(this);
+  }
   function onSearchBlur(){
     searchComposing=false;
+    queueSearchSync.call(this);
   }
   function onSearchKeydown(e){
     if(searchComposing||isImeKeyEvent(e)) return;
