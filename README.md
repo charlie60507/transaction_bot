@@ -4,12 +4,12 @@ English README describing how to run, configure, and deploy this Apps Script pro
 
 ### What it does
 - **Consumption**: Scans Gmail for Fubon (one record per email) and Cathay (multiple records per email) transactions.
-- **Transfers**: Scans Cathay Cube App transfer notifications.
+- **Transfers**: Scans Cathay Cube App and Fubon (臺幣轉帳) transfer notifications.
 - **Retention**: Fetches the last **7 days** of transactions to ensure no data loss over weekends or holidays.
 - **Robust Deduplication**:
     - **General**: Checks `Bank + MessageId + Time + Last4 + Amount`.
     - **Transfers**: Uses **Strict MessageID Check** (if MessageID exists, skip) + Fallback Loose Check (Time + Amount) for legacy data.
-- **Auto-Formatting**: Appends parsed rows and defaults "Income/Expense" column to "支出".
+- **Auto-Formatting**: Appends parsed rows and sets the "Income/Expense" column to "轉帳" for bank transfers and "支出" for everything else.
 
 ### Prerequisites
 - Node.js and `npm`
@@ -101,7 +101,7 @@ Setup state:
    Both projects use `Asia/Taipei`.
 3. **Script Properties** of the `Linebot-response` project are already set (Project Settings →
    Script Properties). Names only; the values never go into this repo, a fixture, or a log:
-   - `CHANNEL_ACCESS_TOKEN` — the channel access token (reply API only; push is never called);
+   - `CHANNEL_ACCESS_TOKEN` — the channel access token (replies, and the weekly report push);
    - `OWNER_USER_ID` — the owner's LINE userId for this channel; every other sender is ignored;
    - `WEBHOOK_SECRET` — a long random string that must arrive as `?k=<secret>` on the webhook URL.
    The Gemini key is NOT duplicated: the parse runs inside the library and reads the

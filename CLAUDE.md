@@ -59,6 +59,30 @@ Why: the category-order feature (#65) shipped exactly as specified, as ↑/↓ b
 stacked Settings modal. It worked and still had to be redesigned (tabs, drag-to-reorder),
 because nobody had looked at the interaction before it was built.
 
+## OpenSpec lifecycle
+
+`openspec/specs/` describes what the product does **now**; `openspec/changes/` holds only work that
+is not finished. A change is complete when its pull request does all of this:
+
+1. **Tasks are truthful.** Tick a task only when it was done or observed. An unobserved live check
+   stays `[ ]` with an indented `- Disposition (YYYY-MM-DD): …` line: waived (why), superseded (by
+   what), or moved to a linked issue.
+2. **Canonical specs are synced.** Write the resulting behaviour into `openspec/specs/<capability>/spec.md`,
+   and rewrite or delete the requirements it supersedes. A capability shipped without a change is
+   added there too. Each requirement says SHALL or MUST, stays within 500 characters and has a scenario.
+3. **Provenance is recorded.** `proposal.md` ends with a Provenance section (issue, PR, commits,
+   evidence), and `.openspec.yaml` has `schema` and `created`.
+4. **The change is archived** to `openspec/changes/archive/YYYY-MM-DD-<name>/`. Archived deltas are
+   history and are not edited to match later behaviour.
+
+Never commit an empty change scaffold. Check with:
+
+    node check_openspec.js && node test/openspec_integrity.js
+    npx @fission-ai/openspec@1.14.1 validate --all --strict
+
+`.github/workflows/openspec.yml` runs both on every pull request. It is separate from the
+`check_sidebar.js` deploy gate and deploys nothing.
+
 ## Deploy
 
 The dashboard deploys itself: pushing to `main` with changes under `sidebar/**`
@@ -228,12 +252,16 @@ hidden formula dashboards (`_calc`, `_dash`, `Dashboard`, `儀表板`) were dele
 A–K are fixed indices (`CFG.IDX_*`). `我的消費` and `交易 ID` are located by
 header name only, so inserting or deleting a column right of K is safe for code.
 Nothing left of L may move. `Deleted` mirrors the same columns, so change both
-tabs together. The bot writes A–I (its `HEADER` Script Property) plus `交易 ID`.
+tabs together. The bot writes A–I (its `HEADER` Script Property) plus 收支 (J), `交易 ID`,
+and 種類 (K) when it can classify the row.
 
 **`META` columns:** A 交易關鍵字 and B 種類 hold the keyword rules. C 收支. D 種類清單 is the
 category list; the picker, the rule dropdown and the Gemini fallback all read it.
 **E is empty but must stay.** It was the retired TAG清單, and deleting the column
 would shift G. F is a spacer. G 帳戶清單 is fixed at column G (`CFG.META_ACCOUNT_COL`).
+H 專案類別 and I 專案起始月 (`YYYY-MM`, stored as text) mark project categories. J 日常比較對象 holds
+the baseline mode (J2) and the monthly budget (J3). 訂閱忽略 (normally K) is found by its header and
+holds dismissed subscription keys.
 
 Category boundaries (the owner's rules, used for manual and rule classification):
 - `汽車` / `重機`: fixed costs of owning a vehicle (insurance, plates, loan, accessories, registration).

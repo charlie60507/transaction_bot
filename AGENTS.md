@@ -117,6 +117,30 @@ as part of product settings instead.
 Use the repository's GitHub Issue Harness for issue-to-PR work. Its configuration
 lives in `.harness/github-harness.yaml`; do not add a second ticket-routing profile.
 
+## OpenSpec lifecycle
+
+`openspec/specs/` describes what the product does **now**; `openspec/changes/` holds only work that
+is not finished. A change is complete when its pull request does all of this:
+
+1. **Tasks are truthful.** Tick a task only when it was done or observed. An unobserved live check
+   stays `[ ]` with an indented `- Disposition (YYYY-MM-DD): …` line: waived (why), superseded (by
+   what), or moved to a linked issue.
+2. **Canonical specs are synced.** Write the resulting behaviour into `openspec/specs/<capability>/spec.md`,
+   and rewrite or delete the requirements it supersedes. A capability shipped without a change is
+   added there too. Each requirement says SHALL or MUST, stays within 500 characters and has a scenario.
+3. **Provenance is recorded.** `proposal.md` ends with a Provenance section (issue, PR, commits,
+   evidence), and `.openspec.yaml` has `schema` and `created`.
+4. **The change is archived** to `openspec/changes/archive/YYYY-MM-DD-<name>/`. Archived deltas are
+   history and are not edited to match later behaviour.
+
+Never commit an empty change scaffold. Check with:
+
+    node check_openspec.js && node test/openspec_integrity.js
+    npx @fission-ai/openspec@1.14.1 validate --all --strict
+
+`.github/workflows/openspec.yml` runs both on every pull request. It is separate from the
+`check_sidebar.js` deploy gate and deploys nothing.
+
 ## Deploy
 
 The dashboard deploys itself: pushing to `main` with changes under `sidebar/**`
