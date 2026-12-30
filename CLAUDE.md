@@ -269,25 +269,42 @@ Category boundaries (the owner's rules, used for manual and rule classification)
 - `房屋`: one-off home purchases (renovation, design, furniture, appliances, mortgage and home insurance).
 - `家居`: recurring household running costs (utilities, internet, phone, laundry, daily goods).
 
-**Reading.** The sheet is link-viewable, so a whole tab exports without auth:
-`https://docs.google.com/spreadsheets/d/<id>/export?format=csv&gid=<gid>`. Never
-use the `gviz/tq?tqx=out:csv` endpoint. It silently truncates long tabs (it
-returned 135 of 1,280 rows).
-
-**Writing** goes through the Sheets API as the service account
+**Access.** Both reads and writes go through the Sheets API as the service account
 `sheet-writer@cards-dashboard.iam.gserviceaccount.com`. That account is an Editor
 on this spreadsheet only, and it lives in the owner's personal GCP project
-`cards-dashboard`, which has the Sheets API enabled. Get a token by impersonating it:
+`cards-dashboard`, which has the Sheets API enabled. Get a token by impersonating it,
+with the narrowest scope that does the job (`spreadsheets.readonly` to read,
+`spreadsheets` to write):
 
-    gcloud auth print-access-token --account=charlie60507@gmail.com \
-      --impersonate-service-account=sheet-writer@cards-dashboard.iam.gserviceaccount.com \
-      --scopes=https://www.googleapis.com/auth/spreadsheets
+    sheet_token() {   # usage: sheet_token spreadsheets.readonly
+      gcloud auth print-access-token --account=charlie60507@gmail.com \
+        --impersonate-service-account=sheet-writer@cards-dashboard.iam.gserviceaccount.com \
+        --scopes="https://www.googleapis.com/auth/$1"
+    }
+
+**Reading.** Export a whole tab (`Transactions`, `Deleted` or `META`) as CSV:
+
+    SHEET_ID=$(sed -n "s/.*SPREADSHEET_ID: '\([^']*\)'.*/\1/p" sidebar/程式碼.js)
+    TAB=Transactions
+    curl -sS --fail -H "Authorization: Bearer $(sheet_token spreadsheets.readonly)" \
+      "https://sheets.googleapis.com/v4/spreadsheets/$SHEET_ID/values/$TAB" |
+      jq -r '([.values[] | length] | max) as $n
+             | .values[] | [range($n) as $i | .[$i] // ""] | @csv'
+
+- Write the output outside the repo; the repo is public.
+- The API drops trailing empty cells, so its rows differ in length. The `jq` step pads them.
+- Values come back as displayed (`FORMATTED_VALUE`, the default). Add
+  `?valueRenderOption=UNFORMATTED_VALUE` for raw numbers.
+- Do not read through `docs.google.com` URLs. They depend on the sheet's sharing setting, and
+  `gviz/tq?tqx=out:csv` also silently truncates long tabs (it returned 135 of 1,280 rows).
+
+**Writing** uses the same account with `sheet_token spreadsheets`.
 
 - Always pass `--account`. The machine's active gcloud account is the company one.
 - Two other credential routes do not work:
   - gcloud's default ADC login is blocked by Google from requesting the `spreadsheets` scope.
   - The clasp token has no Sheets scope.
-- Revoke access by removing the service account from the sheet's share list.
+- Removing the service account from the sheet's share list revokes both reads and writes.
 
 Data-change discipline:
 - Locate rows by `交易 ID`, never by row number, because the bot re-sorts the sheet.
