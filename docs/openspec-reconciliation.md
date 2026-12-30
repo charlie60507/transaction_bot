@@ -84,5 +84,5 @@ charge 189 days later, the subscription is active again at once, is reported as 
 the month-end estimate for another 196 days. The code follows the definition in #84 literally, but the
 result works against that issue's goal that a stopped subscription no longer inflates the estimate.
 The review of PR #102 raised it. The owner has since decided on a simpler rule (stopped after 60 days
-without a charge, then counted again from zero), tracked in #115. `subscription-detection` describes what
+without a charge, then counted again from zero), tracked in #84. `subscription-detection` describes what
 ships today and changes with that issue.
