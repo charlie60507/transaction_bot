@@ -1,7 +1,7 @@
 'use strict';
 const assert = require('assert');
 const fs = require('fs');
-const { loadFns, PANEL } = require('./extract_panel');
+const { loadFns, extractInlineScript, PANEL } = require('./extract_panel');
 
 function T(partial) {
   return Object.assign({
@@ -68,8 +68,78 @@ function run() {
   assert.ok(html.indexOf('還有 5 筆') >= 0);
   assert.ok(html.indexOf('class="erow"') >= 0, 'results are editRow, not txnRow');
 
+  runDateLine(src);
   runIme();
 }
+
+const CARD_FNS = ['editRow', 'esc', 'fmt', 'isSplitTxn', 'chargedOf', 'splitMark', 'typeColor', 'delBtn', 'mailLink', 'selOpts'];
+
+function count(html, part) { return html.split(part).length - 1; }
+
+// The real cards, as searchPanel() mounts them: the date line, and the default card left alone.
+function runDateLine(src) {
+  const rows = [
+    T({ id: 'timed', merchant: '咖啡 信義', y: 2026, m: 12, d: 28, hm: '08:42', last4: '1234', amount: 165, posted: true }),
+    T({ id: 'untimed', merchant: '咖啡 南京', y: 2026, m: 3, d: 1, hm: '', last4: '5678', type: '轉帳' }),
+    T({ id: 'lastyear', merchant: '咖啡 板橋', y: 2025, m: 1, d: 5, hm: '23:59', last4: '9012', type: '收入' })
+  ];
+  // No DOW and no dayKeyOf here: the default card must render without them.
+  const plain = loadFns(CARD_FNS, { openSplit: null });
+  const search = loadFns(CARD_FNS.concat(['dayKeyOf', 'numericQuery', 'txnMatchesQuery', 'searchHits', 'searchPanel']), {
+    TXNS: rows, SEARCH_CAP: 40, HISTORY: { complete: true }, openSplit: null,
+    DOW: ['日', '一', '二', '三', '四', '五', '六']
+  });
+  const html = search.searchPanel('咖啡');
+  assert.ok(html.includes('<div class="panel search-results">'), 'the result panel carries the class the opacity rules use');
+  const cards = html.replace(/<\/div>$/, '').split('<div class="erow').slice(1);
+  assert.strictEqual(cards.length, 3);
+  const expected = [
+    { t: rows[0], text: '2026/12/28 週一 · 08:42', badge: '富邦 •1234' },
+    { t: rows[1], text: '2026/03/01 週日', badge: '富邦 •5678' },
+    { t: rows[2], text: '2025/01/05 週日 · 23:59', badge: '富邦 •9012' }
+  ];
+  expected.forEach(function (e, i) {
+    const m = /^[^>]*><div class="erd"><span class="erd-when">(.*?)<\/span><span class="badge">([^<]*)<\/span><\/div>(<div class="er1">.*)$/.exec(cards[i]);
+    assert.ok(m, e.t.id + ': the card starts with the date line, badge last');
+    assert.strictEqual(m[1].replace(/<[^>]*>/g, ''), e.text, e.t.id + ': date, weekday and time');
+    assert.strictEqual(m[2], e.badge);
+    assert.strictEqual(count(cards[i], 'class="badge"'), 1, e.t.id + ': one badge');
+    if (e.t.hm) assert.strictEqual(count(cards[i], e.t.hm), 1, e.t.id + ': one time');
+    assert.ok(!cards[i].includes('class="ehm'), e.t.id + ': no time on the merchant line');
+
+    // Everything else is the default card: same controls, same data attributes, same order.
+    const rest = '<div class="erow' + cards[i].slice(0, cards[i].indexOf('<div class="erd">')) + m[3];
+    const first = '<span class="badge">' + e.badge + '</span>' + (e.t.hm ? '<span class="ehm num">· ' + e.t.hm + '</span>' : '');
+    const normal = plain.editRow(e.t);
+    assert.strictEqual(count(normal, first), 1);
+    assert.strictEqual(rest, normal.replace(first, ''), e.t.id + ': the controls match the default card');
+  });
+
+  // The whole default card, literally, so a change meant for search cannot leak into the other lists.
+  assert.strictEqual(plain.editRow(rows[0]), DEFAULT_CARD);
+
+  // Only searchPanel() asks for the date line, and nobody hands editRow to an iterator.
+  const calls = extractInlineScript(src).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '').match(/\beditRow\b(\([^)]*\))?/g);
+  assert.deepStrictEqual(calls.sort(), ['editRow(t)', 'editRow(t)', 'editRow(t)', 'editRow(t, withDate)', 'editRow(t,true)'].sort());
+
+  // Equal specificity, so the later rule wins: full opacity when recorded, faded when deleting.
+  const recorded = src.search(/\.search-results \.erow\.done[^{}]*\{ opacity: 1; \}/);
+  const deleting = src.search(/\.search-results \.erow\.deleting[^{}]*\{ opacity: \.4; \}/);
+  assert.ok(recorded >= 0, 'a recorded search card is not dimmed');
+  assert.ok(deleting > recorded, 'the deleting rule covers search cards and comes later');
+}
+
+const DEFAULT_CARD = '<div class="erow done" data-erow="timed">' +
+  '<div class="er1"><span class="badge">富邦 •1234</span><span class="ehm num">· 08:42</span><input class="merin" data-emer="timed" data-trow="timed" value="咖啡 信義" placeholder="(無說明)" spellcheck="false">' +
+  '<button type="button" class="amt amtbtn num" data-amt="timed" style="color:var(--spend)" title="點金額拆分代墊">$165</button></div>' +
+  '<div class="er2">' +
+  '<div class="fld"><span class="lb">金額</span><input class="amtcor num" type="number" inputmode="decimal" min="0.01" step="0.01" data-ef="amount" data-id="timed" data-trow="timed" value="165" aria-label="金額"></div>' +
+  '<div class="fld"><span class="lb">類別</span>' +
+  '<button type="button" class="catchip" data-catpick="timed" data-id="timed" aria-label="類別：其他，點擊更改">其他 ▾</button></div>' +
+  '<div class="fld"><span class="lb">收支</span>' +
+  '<select data-ef="type" data-id="timed" data-trow="timed" style="color:var(--spend)"><option value="支出" selected>支出</option><option value="收入">收入</option><option value="轉帳">轉帳</option></select></div>' +
+  '<button class="erec" data-erec="timed" data-trow="timed">↩ 取消記帳</button>' +
+  '<button class="txdel" data-del="timed" data-trow="timed" title="刪除">🗑</button></div></div>';
 
 
 // Model the render targets and make writes to the #app shell detach its descendants.

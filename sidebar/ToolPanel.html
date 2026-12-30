@@ -323,14 +323,19 @@
   .erow { padding: 9px 0; border-bottom: 1px solid var(--border); transition: opacity .15s; }
   .erow:last-child { border-bottom: none; }
   .erow.done { opacity: .5; }
-  .hdetail .erow.done { opacity: 1; }
+  .hdetail .erow.done, .search-results .erow.done { opacity: 1; }
   /* A row whose delete is in flight stays on screen until deleteTxn settles: dimmed further than
      a recorded row, struck through, inert, with 刪除中… where its 🗑 was. The context-qualified
-     selectors match .hdetail/.category-txn .erow.done, so a recorded row being deleted dims too. */
-  .erow.deleting, .hdetail .erow.deleting, .category-txn .erow.deleting, .txn-toggle.deleting { opacity: .4; }
+     selectors match .hdetail/.search-results/.category-txn .erow.done, so a recorded row being deleted dims too. */
+  .erow.deleting, .hdetail .erow.deleting, .search-results .erow.deleting, .category-txn .erow.deleting, .txn-toggle.deleting { opacity: .4; }
   .erow.deleting .merin, .erow.deleting .amt, .txn-toggle.deleting .m { text-decoration: line-through; }
   .erow.deleting input, .erow.deleting select, .erow.deleting button { cursor: default; }
   .txdeleting { font-size: 12px; color: var(--spend); white-space: nowrap; flex-shrink: 0; }
+  /* The date line of a search result card. The date never wraps or shrinks; a long bank name does. */
+  .erd { display: flex; align-items: center; justify-content: space-between; gap: var(--sp2); font-size: 12px; color: var(--text-muted); }
+  .erd .erd-when { flex-shrink: 0; white-space: nowrap; }
+  .erd .erd-date { font-size: 13px; font-weight: 600; color: var(--text-primary); }
+  .erd .badge { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .er1 { display: flex; align-items: baseline; gap: var(--sp2); }
   .er1 .mer { font-weight: 600; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .er1 .merin { flex: 1; min-width: 0; font: inherit; font-weight: 600; color: inherit; background: none; border: 1px solid transparent; border-radius: 5px; padding: 2px 5px; margin: -2px 0 -2px -5px; }
@@ -3207,7 +3212,10 @@
       +'<path d="M3 9h18M3 15h18M9 3v18M15 3v18"/>'
       +'</svg></a>';
   }
-  function editRow(t){
+  /** withDate (search results only) puts the date, weekday, time and bank badge on a line of their
+   *  own above the merchant: that list spans the whole history and has no day heading. DOW and
+   *  dayKeyOf are read only on that path, so the default card needs neither. */
+  function editRow(t, withDate){
     function canCorrectAmount(row){ return !!(row && ['支出','轉帳'].indexOf(row.type)!==-1); }
     // Keep editRow() extractable for the small offline fixtures that render it in isolation.
     // In the real panel TEXT_DRAFTS exists; an isolated fixture intentionally has no drafts.
@@ -3226,6 +3234,11 @@
       : deleting
         ? '<span class="amt num" style="color:'+tc+'">'+(t.type==='收入'?'+':'')+'$'+fmt(t.amount)+splitMark(t)+'</span>'
         : '<button type="button" class="amt amtbtn num" data-amt="'+esc(textRow)+'" style="color:'+tc+'" title="點金額拆分代墊">'+(t.type==='收入'?'+':'')+'$'+fmt(t.amount)+splitMark(t)+'</button>';
+    var badge='<span class="badge">'+esc(t.bank)+' •'+esc(t.last4)+'</span>';
+    var dateLine=withDate
+      ? '<div class="erd"><span class="erd-when"><span class="erd-date num">'+dayKeyOf(t).replace(/-/g,'/')+'</span> 週'+DOW[new Date(t.y,t.m-1,t.d).getDay()]
+        +(t.hm?' · <span class="num">'+esc(t.hm)+'</span>':'')+'</span>'+badge+'</div>'
+      : '';
     return '<div class="erow'+(t.posted?' done':'')+(deleting?' deleting':'')+'" data-erow="'+esc(t.id)+'"'+(deleting?' aria-busy="true"':'')+'>'
       // The expense amount IS the split control. ~5 of ~100 rows a month are split, so a permanent
       // input would ask a question whose answer is "no" 95% of the time; an unsplit row must
@@ -3235,7 +3248,8 @@
       // a day that holds more than one. Rendered only when the row actually has a time, so the
       // pre-June rows look exactly as they do today. Shown to the minute: 富邦 gives seconds and
       // 國泰 does not, so seconds would advertise a precision most timed rows do not have.
-      +'<div class="er1"><span class="badge">'+esc(t.bank)+' •'+esc(t.last4)+'</span>'+(t.hm?'<span class="ehm num">· '+esc(t.hm)+'</span>':'')+'<input class="merin" data-emer="'+esc(t.id)+'" data-trow="'+esc(textRow)+'" value="'+esc(currentText('merchant'))+'" placeholder="(無說明)" spellcheck="false"'+dis+'>'+mailLink(t)+compactAmount+'</div>'
+      +dateLine
+      +'<div class="er1">'+(withDate?'':badge+(t.hm?'<span class="ehm num">· '+esc(t.hm)+'</span>':''))+'<input class="merin" data-emer="'+esc(t.id)+'" data-trow="'+esc(textRow)+'" value="'+esc(currentText('merchant'))+'" placeholder="(無說明)" spellcheck="false"'+dis+'>'+mailLink(t)+compactAmount+'</div>'
       +(t.type==='支出' && openSplit===textRow ? splitBox(t, deleting) : '')
       +'<div class="er2">'
         +(canCorrectAmount(t)?'<div class="fld"><span class="lb">金額</span><input class="amtcor num" type="number" inputmode="decimal" min="0.01" step="0.01" data-ef="amount" data-id="'+esc(t.id)+'" data-trow="'+esc(textRow)+'" value="'+esc(t.amount)+'" aria-label="金額"'+dis+'></div>':'')
@@ -3452,8 +3466,8 @@
     // Until the history is complete the results come from the loaded rows only, and say so.
     if(!HISTORY.complete) h+='<div class="hint" style="margin-bottom:var(--sp2)">'+historyWaitText()+' · 目前只搜尋 '+historyFromText()+' 起的交易'+historyRetry()+'</div>';
     if(!hits.length) return h+'<div class="empty">找不到「'+esc(String(q).trim())+'」的交易</div>';
-    h+='<div class="panel"><div class="rc-meta num" style="margin-bottom:var(--sp2)">'+hits.length+' 筆'+(extra?' · 還有 '+extra+' 筆':'')+'</div>';
-    hits.slice(0,SEARCH_CAP).forEach(function(t){ h+=editRow(t); });
+    h+='<div class="panel search-results"><div class="rc-meta num" style="margin-bottom:var(--sp2)">'+hits.length+' 筆'+(extra?' · 還有 '+extra+' 筆':'')+'</div>';
+    hits.slice(0,SEARCH_CAP).forEach(function(t){ h+=editRow(t,true); });
     return h+'</div>';
   }
 
