@@ -77,11 +77,12 @@ These capabilities had shipped without any spec and now have one: the LINE bot, 
 subscription detection, settings, daily versus project spending, trends, category icons, staged
 loading and the write queue.
 
-## Open behaviour question
+## Behaviour to change next
 
 **One stray charge re-activates a stopped subscription.** With three monthly charges and then a single
 charge 189 days later, the subscription is active again at once, is reported as new, and counts in
 the month-end estimate for another 196 days. The code follows the definition in #84 literally, but the
 result works against that issue's goal that a stopped subscription no longer inflates the estimate.
-The review of PR #102 raised it and no decision is recorded. `subscription-detection` describes what
-ships today; changing it needs an owner decision and its own issue.
+The review of PR #102 raised it. The owner has since decided on a simpler rule (stopped after 60 days
+without a charge, then counted again from zero), tracked in #115. `subscription-detection` describes what
+ships today and changes with that issue.
