@@ -51,8 +51,9 @@ for the same report week and observe one push. A failed LINE HTTP response must 
 - Gemini failure, invalid JSON, or any numeric token not present in the computed facts discards
   all Gemini prose. The deterministic facts-only card is still sent.
 - Without recorded current-month daily consumption, the projection is shown as unavailable.
-- Subscription-change text is absent until a separate verified detector is available; absence of
-  a recorded charge is never treated as a subscription event.
+- Subscription changes (missed, price, new) come from `sidebar/subscriptions.js` in fixed wording and
+  never pass through Gemini. Without changes that week the section is absent. A missed charge is
+  worded as either a cancellation or a charge the bot cannot see.
 
 ## Rollback
 

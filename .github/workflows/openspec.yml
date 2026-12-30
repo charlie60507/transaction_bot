@@ -1,0 +1,38 @@
+name: OpenSpec
+
+# Keeps openspec/ valid on every pull request. Separate from the deploy workflows on purpose: it
+# deploys nothing, needs no secret, and is not part of the check_sidebar.js deploy gate.
+on:
+  pull_request:
+  push:
+    branches: [main]
+    paths:
+      - 'openspec/**'
+      - 'check_openspec.js'
+      - 'test/openspec_integrity.js'
+      - '.github/workflows/openspec.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+
+      - name: Integrity check fixtures
+        run: node test/openspec_integrity.js
+
+      - name: Integrity check
+        run: node check_openspec.js
+
+      # Pinned: another version can change what --strict rejects.
+      - name: openspec validate
+        env:
+          OPENSPEC_TELEMETRY: '0'
+        run: npx --yes @fission-ai/openspec@1.14.1 validate --all --strict
