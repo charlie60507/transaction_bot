@@ -213,7 +213,7 @@ function live(opts) {
     accounts: ['國泰'], cats: ['交通'], projects: [], baseline: { mode: 'median', amount: null } }), 'utf8').toString('base64') : '';
   const now = opts.now || [2026, 8, 31];
   const script = extractInlineScript(source).replace('<?= now.year ?>', now[0]).replace('<?= now.month ?>', now[1]).replace('<?= now.day ?>', now[2])
-    .replace('<?= sheetUrl ?>', 'https://example.invalid/sheet').replace('<?= homeSnapshot ?>', kept).replace('<?= weeklyReport ?>', opts.weekly || '');
+    .replace('<?= sheetUrl ?>', 'https://example.invalid/sheet').replace('<?= homeSnapshot ?>', kept).replace('<?= weeklyReport ?>', opts.weekly || '').replace('<?= askCosts ?>', opts.costs || '');
   const calls = [], timers = [], logs = [], quiet = (...a) => { logs.push(a.map(String).join(' ')); };
   let pending = {};
   const run = new Proxy({}, { get(_, name) {

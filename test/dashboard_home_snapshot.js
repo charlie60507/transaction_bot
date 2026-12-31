@@ -43,7 +43,7 @@ function store(initial) {
     PropertiesService: { getScriptProperties() { if (box.failRead) throw new Error('Service unavailable'); return props; } },
     Utilities: { Charset: { UTF_8: 'utf8' }, getUuid: () => 'gen-' + (++seq), base64Encode: (s, cs) => { assert.strictEqual(cs, 'utf8'); return Buffer.from(s, 'utf8').toString('base64'); } },
     HtmlService: { createTemplateFromFile: () => box.template = { evaluate: () => ({ setTitle() { return this; }, addMetaTag() { return this; } }) } },
-    nowYMD_: () => DAY
+    nowYMD_: () => DAY, readAskCostsText_: () => ''
   };
   vm.createContext(box);
   vm.runInContext((src.match(/^const (?:HOME_SNAP|KEPT|WEEKLY_KEPT)_.*$/gm) || []).join('\n').replace(/const /g, 'var ') + '\n' +

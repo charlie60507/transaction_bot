@@ -106,11 +106,14 @@ function ledgerParse(text, todayYmd, accounts) {
  * One Gemini call that answers with a JSON object. Fails closed: a missing key, a transport or HTTP
  * error and output without a valid object each throw a fixed text (askReason_ reads them).
  * `prompt` is a function, so nothing is built without a key.
+ * `onResponse` (optional) is called once after an HTTP 200, before the reply is read, with
+ * { usage, model } as Gemini reported them, or null when the body is not JSON. It cannot change the
+ * result: what it throws is swallowed.
  * The key travels in the x-goog-api-key header, never the URL, and a transport failure
  * (timeout, DNS) is rethrown generically: UrlFetchApp's own message can echo the request,
  * and linebot/ logs err.message. Neither the request nor the response body is ever logged.
  */
-function ledgerGeminiJson_(prompt) {
+function ledgerGeminiJson_(prompt, onResponse) {
   const apiKey = CONFIG.geminiApiKey;
   if (!apiKey) throw new Error('GEMINI_API_KEY not set');
   const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + LEDGER_GEMINI_MODEL_ + ':generateContent';
@@ -126,8 +129,10 @@ function ledgerGeminiJson_(prompt) {
     });
   } catch (err) { throw new Error('Gemini request failed'); }
   if (res.getResponseCode() !== 200) throw new Error('Gemini HTTP ' + res.getResponseCode());
+  const report = function (answer) { try { if (onResponse) onResponse(answer); } catch (err) { /* never the caller's problem */ } };
   let body;
-  try { body = JSON.parse(res.getContentText()); } catch (err) { throw new Error('Gemini body is not JSON'); }
+  try { body = JSON.parse(res.getContentText()); } catch (err) { report(null); throw new Error('Gemini body is not JSON'); }
+  report({ usage: (body || {}).usageMetadata, model: (body || {}).modelVersion });
   const part = (((((body || {}).candidates || [])[0] || {}).content || {}).parts || [])[0];
   const match = String((part && part.text) || '').match(/\{[\s\S]*\}/);
   if (!match) throw new Error('Gemini output has no JSON object');

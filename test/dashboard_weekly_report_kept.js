@@ -17,7 +17,7 @@ function store(initial) {
   const src = read('程式碼.js'), all = Object.assign({}, initial), logs = [], log = (...a) => logs.push(a.map(String).join(' '));
   let seq = 0;
   const box = {
-    console: { log, error: log, warn: log }, Logger: { log }, CFG: { SPREADSHEET_ID: 'x' }, nowYMD_: () => ({ year: 2026, month: 10, day: 12 }),
+    console: { log, error: log, warn: log }, Logger: { log }, CFG: { SPREADSHEET_ID: 'x' }, nowYMD_: () => ({ year: 2026, month: 10, day: 12 }), readAskCostsText_: () => '',
     PropertiesService: { getScriptProperties() {
       if (box.down) throw new Error('Service unavailable');
       return { getProperties: () => Object.assign({}, all), getKeys: () => Object.keys(all), deleteProperty(k) { delete all[k]; },

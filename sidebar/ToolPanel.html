@@ -246,9 +246,11 @@
   .wk-n { padding-bottom: 10px; font-size: 13px; color: var(--text-muted); }
   .wk-none { padding: 10px 0 12px; font-size: 15px; color: var(--text-second); }
   #ai-talk { display: flex; flex-direction: column; gap: 14px; outline: none; }
-  .ai-h { display: flex; align-items: center; justify-content: space-between; min-height: 44px; margin-bottom: -8px; padding: 0 4px; }
+  .ai-h { display: flex; align-items: flex-start; justify-content: space-between; padding: 0 4px; }
   .ai-h h2 { font-size: 20px; }
-  .ai-h .linkbtn { padding: 0 0 0 12px; }
+  .ai-h .linkbtn { flex: none; margin-top: -7px; padding: 0 0 0 12px; }
+  .ai-month { display: flex; align-items: center; gap: 4px; min-height: 44px; margin: -6px 0 -8px; font-size: 13px; text-align: left; color: var(--text-muted); }
+  .ai-month svg { flex: none; }
   .ai-ideas button { width: 100%; min-height: 52px; padding: 0 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; font-size: 16px; }
   .ai-ideas svg { flex: none; color: var(--text-muted); }
   .ai-item { display: flex; flex-direction: column; gap: 10px; }
@@ -265,6 +267,18 @@
   .ai-track { height: 6px; margin-top: 4px; border-radius: 3px; background: var(--border); }
   .ai-track i { display: block; height: 6px; border-radius: 3px; }
   .ai-rows { display: block; min-height: 44px; margin-top: 10px; padding: 0 16px; border-radius: 15px; background: var(--bg-raised); color: var(--accent); font-size: 14px; font-weight: 600; }
+  .ai-cost { margin-top: 8px; font-size: 13px; color: var(--text-muted); }
+  .cost { padding: 0 14px; }
+  .cost-t { font-size: 32px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+  .cost-t.none { font-size: 20px; }
+  .cost > span { display: block; font-size: 14px; color: var(--text-muted); }
+  .cost h3 { margin: 18px 0 4px; font-size: 14px; font-weight: 600; color: var(--text-second); }
+  .cost-r { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 45px; margin: 0 -4px; padding: 6px 4px; border-top: 1px solid var(--border); font-size: 15px; }
+  .cost-r.asked { min-height: 57px; }
+  .cost-r span:first-child { min-width: 0; overflow-wrap: anywhere; }
+  .cost-r span:last-child { flex: none; }
+  .cost-r.asked span:last-child { color: var(--text-second); }
+  .cost p { margin-top: 14px; font-size: 13px; line-height: 1.55; color: var(--text-muted); }
   .ai-chips { display: flex; flex-wrap: wrap; gap: 8px; padding-left: 42px; }
   .ai-chip { min-height: 44px; padding: 8px 16px; border-radius: 22px; box-shadow: inset 0 0 0 1px #3a4152; color: var(--text-second); font-size: 14px; text-align: left; overflow-wrap: anywhere; }
   .ai-form { position: fixed; left: 0; right: 0; bottom: var(--ask-bottom); z-index: 2; padding: 8px 16px 12px; background: var(--bg-void); }
@@ -702,8 +716,8 @@
                 // selection. Re-clamped by trendWindow on every render, reset by setPeriod.
                 trendWinEnd:null };
   // The open sheets. openHeatDay ('Y-M-D') is a day's list; openList is any other one,
-  // { kind:'cat'|'income'|'recent', name, key }, key being the period it covers, { kind:'ask', query } or
-  // { kind:'week', i }. openEdit is the row
+  // { kind:'cat'|'income'|'recent', name, key }, key being the period it covers, { kind:'ask', query },
+  // { kind:'week', i } or { kind:'cost' } (提問花費, which lists no rows). openEdit is the row
   // key in the editor, which can lie on top of a list; openSplit the row whose 我的消費 box is open.
   var openHeatDay=null, openList=null, openEdit=null, openSplit=null;
   var CATS_OPEN={ add:false, edit:false };   // 更多 pressed in that category grid
@@ -1980,9 +1994,11 @@
 
   // ---------- AI: the conversation ----------
   // Lives until the page is closed; nothing of it is stored. One question is out at a time.
-  // An item: { q, state, prev, query, reason }, state 'wait', 'done', 'fail', 'no' (cannot be answered)
-  // or 'date' (the page is older than today); prev is the query the question may follow on.
-  var ASK_MAX=100, ASK={ items:[], prev:null, seq:0 }, askComposing=false;
+  // An item: { q, state, prev, query, reason, cost }, state 'wait', 'done', 'fail', 'no' (cannot be answered)
+  // or 'date' (the page is older than today); prev is the query the question may follow on, cost what
+  // its latest attempt cost (null: cannot be estimated, undefined: Gemini did not respond).
+  // costs has { q, cost } for every response, so 重試 adds one.
+  var ASK_MAX=100, ASK={ items:[], costs:[], prev:null, seq:0 }, askComposing=false;
   var ASK_IDEAS=['這個月哪裡花最多？','上個月吃飯花了多少？','今年最大的三筆是什麼？','這個月會超過平常嗎？'];
   var ASK_FAIL={ nokey:'還沒有設定 Gemini 金鑰，現在無法回答。', network:'連線失敗，沒有得到回答。', quota:'Gemini 的用量已經到上限，請稍後再試。',
     service:'Gemini 暫時無法使用，請稍後再試。', invalid:'這次沒有看懂問題，請重試，或換個說法。', names:'帳戶或類別的名稱太多或太長，無法送出問題。',
@@ -1997,12 +2013,19 @@
     return true;
   }
   function sendAsk(item){
-    var seq=ASK.seq;
-    item.state='wait'; item.reason=null;
-    function settle(state,reason){ item.state=state; item.reason=reason||null; render(); sayAnswer(item); showNewest(); }
+    var seq=ASK.seq, sent=++COSTS.sent;
+    item.state='wait'; item.reason=null; item.cost=undefined;
+    function settle(state,reason){
+      item.state=state; item.reason=reason||null;
+      if(openList&&openList.kind==='cost') repaint(); else render();   // the open sheet keeps the focus
+      sayAnswer(item); showNewest();
+    }
     google.script.run
       .withSuccessHandler(function(res){
-        if(seq!==ASK.seq) return;                       // 清除對話 was pressed meanwhile
+        var responded=!!res&&res.cost!==undefined;
+        if(responded) takeCosts(res,sent);
+        if(seq!==ASK.seq){ if(responded) repaint(); return; }   // 清除對話 was pressed meanwhile
+        if(responded){ item.cost=res.cost; ASK.costs.push({ q:item.q, cost:res.cost }); }
         if(!res||!res.today) settle('fail',(res&&res.reason)||'service');
         // 今天 and 這個月 of the server and of this page are not the same any more.
         else if(res.today!==todayKey()){ ASK.prev=null; settle('date'); }
@@ -2015,10 +2038,67 @@
         projects:PROJECTS.map(function(p){ return p.name; }), accounts:distinctBanks(), previous:item.prev }));
     render(); showNewest();
   }
-  function clearAsk(){ ASK={ items:[], prev:null, seq:ASK.seq+1 }; render(); }
+  function clearAsk(){ ASK={ items:[], costs:[], prev:null, seq:ASK.seq+1 }; render(); }
   function submitAsk(){
     var el=document.getElementById('ask'); if(!ask(el.value)) return;
     el.value=''; paintSend();
+  }
+  // ---------- AI: what the questions cost (#123) ----------
+  // The server keeps the costs; doGet injects the totals as base64 text ('' when they could not be read)
+  // and every reply of Gemini brings them again. They outlive 清除對話, so they are not part of ASK.
+  // best: the newest totals { month, months:[{ m, n, cost }] }, read: the latest request that brought
+  // readable ones, lost: the latest whose totals could not be read, unknown: the months in which this
+  // page had a question that cannot be estimated.
+  var ASK_COSTS='<?= askCosts ?>', COSTS={ best:null, read:0, lost:0, sent:0, unknown:{} };
+  function readCosts(text){
+    try{ return text?costsFrom(decodeKept(text)):null; }catch(e){ return null; }
+  }
+  /** The totals, checked; throws on anything that is not exactly this format. */
+  function costsFrom(s){
+    function need(ok){ if(!ok) throw new Error('format'); }
+    function month(v){ need(/^\d{4}-\d{2}$/.test(v)); return v; }
+    need(s&&Array.isArray(s.months));
+    return { month:month(s.month), months:s.months.map(function(x){
+      need(x&&x.n>0&&(x.cost===null||(typeof x.cost==='number'&&isFinite(x.cost)&&x.cost>0)));
+      return { m:month(x.m), n:x.n, cost:x.cost };
+    }) };
+  }
+  function costOf(c,m){ return c.months.filter(function(x){ return x.m===m; })[0]||{ m:m, n:0, cost:0 }; }
+  /** Take the totals of a reply to request number `sent`. Replies can arrive out of order: the later
+   *  month wins, then the higher count, because no record is ever deleted. Unreadable totals count only
+   *  when no later request brought readable ones, and then hold until a later one does: older totals
+   *  could lack the question in between. */
+  function takeCosts(res,sent){
+    var got=null, best=COSTS.best;
+    try{ got=costsFrom(res.costs); }catch(e){ got=null; }
+    if(res.cost===null) COSTS.unknown[got?got.month:String(res.today).slice(0,7)]=true;
+    if(!got){ COSTS.lost=Math.max(COSTS.lost,sent); return; }
+    var more=best&&got.month===best.month?costOf(got,got.month).n-costOf(best,best.month).n:0;
+    if(!best||got.month>best.month||(got.month===best.month&&(more>0||(more===0&&sent>COSTS.read)))) COSTS.best=got;
+    COSTS.read=Math.max(COSTS.read,sent);
+  }
+  /** The totals to show, or null when they could not be read. */
+  function shownCosts(){ return COSTS.lost>COSTS.read?null:COSTS.best; }
+  function ntd(v){ return v<0.01?'不到 NT$0.01':'NT$'+v.toFixed(2); }
+  function aboutNtd(v){ return (v<0.01?'':'約 ')+ntd(v); }
+  /** This month: { cost, n } when there is a total, and the text of the line in every case. */
+  function monthCost(){
+    var c=shownCosts(), now=c?costOf(c,c.month):null;
+    if(!now||now.cost===null) return { text:'本月花費暫時讀不到' };
+    if(!now.n) return { text:COSTS.unknown[c.month]?'本月花費無法估算':'本月還沒有提問' };
+    return { cost:now.cost, n:now.n, text:'本月'+aboutNtd(now.cost)+' · '+now.n+' 題' };
+  }
+  function costMonthName(m,year){ return (m.slice(0,4)===year?'':m.slice(0,4)+' 年 ')+(+m.slice(5))+' 月'; }
+  function costSheet(){
+    var c=shownCosts(), now=monthCost(), month=(COSTS.best||{}).month||todayKey().slice(0,7);
+    var past=c?c.months.filter(function(x){ return x.m<month; }):[];
+    var h=now.n?'<div class="cost-t">'+aboutNtd(now.cost)+'</div><span>'+now.n+' 題，平均一題'+(now.cost/now.n<0.01?'':' ')+ntd(now.cost/now.n)+'</span>'
+      :'<div class="cost-t none">'+now.text+'</div>';
+    if(ASK.costs.length) h+='<h3>這次對話</h3>'+ASK.costs.map(function(x){
+      return '<div class="cost-r asked"><span>'+esc(x.q)+'</span><span>'+(x.cost===null?'無法估算':ntd(x.cost))+'</span></div>'; }).join('');
+    if(past.length) h+='<h3>過去幾個月</h3>'+past.map(function(x){
+      return '<div class="cost-r"><span>'+costMonthName(x.m,month.slice(0,4))+(x.cost===null?'':'<span class="muted"> · '+x.n+' 題</span>')+'</span><span>'+(x.cost===null?'暫時讀不到':ntd(x.cost))+'</span></div>'; }).join('');
+    return sheetFrame('提問花費',costMonthName(month,''),'<div class="cost num">'+h+'<p>依 Gemini 回報的用量估算，不是 Google 帳單。只算這一頁的提問，不含 LINE 記帳和自動分類。</p></div>','');
   }
   /** Read a settled answer out without announcing the whole conversation again. */
   function sayAnswer(item){
@@ -2033,7 +2113,7 @@
     else if(root&&window.scrollTo) window.scrollTo(0,root.scrollHeight);
   }
   function askChip(text){ return '<button type="button" class="ai-chip" data-ask="'+esc(text)+'">'+esc(text)+'</button>'; }
-  /** The words of an item without an answer. None of them holds a figure. */
+  /** The words of an item without an answer. None of them holds a figure of the ledger. */
   function askPlain(m){
     return m.state==='wait'?'正在看你的帳…':m.state==='date'?'日期已經變了，請重新開啟這個頁面。':m.state==='no'?'這個問題我還不會回答。可以試試這些：'
       :Object.prototype.hasOwnProperty.call(ASK_FAIL,m.reason)?ASK_FAIL[m.reason]:ASK_FAIL.service;
@@ -2055,11 +2135,12 @@
       if(m.state==='fail'&&last) body+='<button type="button" class="retry" data-askretry="'+i+'">重試</button>';
       if(m.state==='no'&&last) chips=ASK_IDEAS.slice(0,2).map(askChip).join('');
     }
+    if(m.cost!==undefined) body+='<p class="ai-cost num">'+(m.cost===null?'這題的花費無法估算':'這題'+aboutNtd(m.cost))+'</p>';
     return '<div class="ai-item"><div class="ai-q">'+esc(m.q)+'</div><div class="ai-a"><span class="ai-i">'+svgIcon(IC_AI)+'</span><div class="ai-b">'+body+'</div></div></div>'
       +(chips?'<div class="ai-chips">'+chips+'</div>':'');
   }
   function askPanel(){
-    var head='<div class="ai-h"><h2>問問你的帳</h2>'+(ASK.items.length?'<button type="button" class="linkbtn" data-askclear>清除對話</button>':'')+'</div>';
+    var head='<div class="ai-h"><div><h2>問問你的帳</h2><button type="button" class="ai-month num" data-askcost aria-haspopup="dialog"><span>'+monthCost().text+'</span>'+svgIcon(IC_NEXT,14)+'</button></div>'+(ASK.items.length?'<button type="button" class="linkbtn" data-askclear>清除對話</button>':'')+'</div>';
     if(!dataReady()) return head+firstLoadPanel();
     if(ASK.items.length) return head+ASK.items.map(askItem).join('');
     return head+'<div class="group ai-ideas">'+ASK_IDEAS.map(function(t){ return '<button type="button" data-ask="'+t+'"><span>'+t+'</span>'+svgIcon(IC_NEXT,16)+'</button>'; }).join('')+'</div>';
@@ -2174,7 +2255,12 @@
   function sheetHead(title,sub,close){
     return '<div class="sheet-h"><div class="num"><h2>'+esc(title)+'</h2>'+sub+'</div><button type="button" class="xbtn" '+close+' aria-label="關閉">'+svgIcon(IC_X)+'</button></div>';
   }
+  function sheetFrame(title,sub,body,foot){
+    return '<button type="button" class="scrim" data-listclose tabindex="-1" aria-hidden="true"></button><div class="sheet listing" role="dialog" aria-modal="true" aria-label="'+esc(title)+'">'
+      +sheetHead(title,sub,'data-listclose')+'<div class="sheet-scroll">'+body+'</div>'+foot+'</div>';
+  }
   function listSheet(){
+    if(openList&&openList.kind==='cost') return costSheet();
     var l=listModel(); if(!l) return '';
     var rows=LIST_ALL?l.rows:l.rows.slice(0,LIST_CAP), body='';
     if(l.income&&l.rows.length){
@@ -2184,9 +2270,7 @@
     }
     body+=rows.map(function(t){ return rowItem(t,{ full:l.full, back:l.back, pend:!l.back }); }).join('');
     if(rows.length<l.rows.length) body+='<button type="button" class="listmore" data-listall>顯示其餘 '+(l.rows.length-rows.length)+' 筆</button>';
-    return '<button type="button" class="scrim" data-listclose tabindex="-1" aria-hidden="true"></button><div class="sheet listing" role="dialog" aria-modal="true" aria-label="'+esc(l.title)+'">'
-      +sheetHead(l.title,l.sub,'data-listclose')+'<div class="sheet-scroll">'+body+'</div>'
-      +(l.day?'<button type="button" class="widebtn" data-dayadd="'+l.day+'">＋ 在這天新增</button>':'')+'</div>';
+    return sheetFrame(l.title,l.sub,body,l.day?'<button type="button" class="widebtn" data-dayadd="'+l.day+'">＋ 在這天新增</button>':'');
   }
   function editSheet(){
     var t=openEdit?textTxn(openEdit):null; if(!t) return '';
@@ -2221,7 +2305,7 @@
     if(!to&&searchOnTop()) to=document.getElementById('search-results');
     if(to&&to.focus) to.focus({ preventScroll:true });
   }
-  function openRowList(change){ openSheet('sheet-list',function(){ openHeatDay=null; openList=null; LIST_ALL=false; change(); }); }
+  function openRowList(change,opener){ openSheet('sheet-list',function(){ openHeatDay=null; openList=null; LIST_ALL=false; change(); }, opener); }
   function closeList(){ closeSheet('sheet-list',function(){ openHeatDay=null; openList=null; }); }
   function openEditor(id,opener){
     var t=textTxn(id); if(!t||isRowDeleting(t)) return;
@@ -4374,6 +4458,7 @@
     app.querySelectorAll('[data-ask]').forEach(function(b){ b.onclick=talk(function(el){ ask(el.getAttribute('data-ask')); }); });
     app.querySelectorAll('[data-askretry]').forEach(function(b){ b.onclick=talk(function(el){ var m=ASK.items[+el.getAttribute('data-askretry')]; if(m&&!askBusy()) sendAsk(m); }); });
     app.querySelectorAll('[data-askclear]').forEach(function(b){ b.onclick=talk(clearAsk); });
+    app.querySelectorAll('[data-askcost]').forEach(function(b){ b.onclick=function(){ openRowList(function(){ openList={ kind:'cost' }; }, this); }; });
     app.querySelectorAll('[data-askrows]').forEach(function(b){ b.onclick=function(){ var m=ASK.items[+this.getAttribute('data-askrows')]; openRowList(function(){ openList={ kind:'ask', query:m.query }; }); }; });
     app.querySelectorAll('[data-wobs]').forEach(function(b){ b.onclick=function(){ var i=+this.getAttribute('data-wobs'); openRowList(function(){ openList={ kind:'week', i:i }; }); }; });
     app.querySelectorAll('[data-listall]').forEach(function(b){ b.onclick=function(){ LIST_ALL=true; render(); }; });
@@ -4481,7 +4566,7 @@
   }
   /** Open the page: 首頁 from the kept result when there is a usable one, else 載入中… as before. */
   function boot(){
-    FIRST_LOAD.kept=readKept(HOME_SNAPSHOT); WEEKLY=readWeekly(WEEKLY_REPORT);
+    FIRST_LOAD.kept=readKept(HOME_SNAPSHOT); WEEKLY=readWeekly(WEEKLY_REPORT); COSTS.best=readCosts(ASK_COSTS);
     if(FIRST_LOAD.kept) seedKept(FIRST_LOAD.kept);
     loadFirst();
     if(FIRST_LOAD.kept) resetAddForm(null);

@@ -1,6 +1,6 @@
 ## Purpose
 
-The AI page of the dashboard: the weekly report as LINE received it, and questions about the ledger that Gemini turns into a query and the page answers from its own rows.
+The AI page of the dashboard: the weekly report as LINE received it, questions about the ledger that Gemini turns into a query and the page answers from its own rows, and what those questions cost.
 
 ## Requirements
 
@@ -43,7 +43,7 @@ An observation SHALL open the current rows behind it once they are loaded: the r
 #### Scenario: Unknown category
 
 - **WHEN** Gemini returns a category the page did not send
-- **THEN** the reply is refused and no figure is shown
+- **THEN** the reply is refused and no figure from the ledger is shown
 
 #### Scenario: Question outside the set
 
@@ -52,7 +52,7 @@ An observation SHALL open the current rows behind it once they are loaded: the r
 
 ### Requirement: What is sent to Gemini
 
-For a question the request SHALL hold only fixed instructions, the question, today's date, the category, project and account names and the checked query of the question before. It MUST NOT add transactions, amounts or a merchant list. A question has at most 100 characters. Questions, replies and the kept report MUST NOT be logged.
+For a question the request SHALL hold only fixed instructions, the question, today's date, the category, project and account names and the checked query of the question before. It MUST NOT add transactions, amounts or a merchant list. A question has at most 100 characters. Questions, replies, their costs and the kept report MUST NOT be logged.
 
 #### Scenario: Merchant in the ledger
 
@@ -102,16 +102,16 @@ A comparison SHALL use the period directly before. A running week, month or year
 
 ### Requirement: Dates of page and server
 
-The server SHALL return the date it used, and the page MUST NOT answer when that is not its own date. It then says that the date has changed and that the page must be opened again.
+The server SHALL return the date it used, and the page MUST NOT answer when that is not its own date. It then says that the date has changed and that the page must be opened again; only the cost of the question may stand below.
 
 #### Scenario: Page left open past midnight
 
 - **WHEN** the owner asks about 今天 after midnight on a page opened the day before
-- **THEN** no figure is shown and the question stays
+- **THEN** no figure from the ledger is shown and the question stays
 
 ### Requirement: Waiting and failures
 
-An answer that needs rows not loaded yet SHALL show a waiting text and fill in when they land. If the history fails, it says from which month rows are loaded and offers 重試. Without a key, network, quota or valid reply the question MUST stay with 重試 and no figure.
+An answer that needs rows not loaded yet SHALL show a waiting text and fill in when they land. If the history fails, it says from which month rows are loaded and offers 重試. Without a key, network, quota or valid reply the question MUST stay with 重試 and no figure from the ledger. Its cost stands below when Gemini responded.
 
 #### Scenario: Quota used up
 
@@ -120,7 +120,7 @@ An answer that needs rows not loaded yet SHALL show a waiting text and fill in w
 
 ### Requirement: Conversation
 
-One question SHALL be out at a time. A follow-up sends the checked query before it, so that it keeps the subject. 清除對話 MUST empty the conversation and drop a reply that arrives later. The conversation is not stored. A suggested question MUST NOT name a merchant taken from the ledger.
+One question SHALL be out at a time. A follow-up sends the checked query before it, so that it keeps the subject. 清除對話 MUST empty the conversation and drop a reply that arrives later; the month total stays, and the dropped reply still updates it. The conversation is not stored. A suggested question MUST NOT name a merchant taken from the ledger.
 
 #### Scenario: Follow-up
 
@@ -135,3 +135,58 @@ The field SHALL stand above the bottom bar on a phone, above the keyboard when t
 
 - **WHEN** the owner taps the field on a phone
 - **THEN** the field stays visible above the keyboard, and returns when it closes
+
+### Requirement: Cost of a question
+
+Every reply for which Gemini responded SHALL end with its estimated cost, whatever became of it: `這題約 NT$0.04`, or `這題不到 NT$0.01` below one cent. The cost is the reported usage times the price of the answering model, with thinking counted as output, and is rounded only for display. Each 重試 is another question. Without a response there MUST be no cost line.
+
+#### Scenario: Question outside the set
+
+- **WHEN** Gemini responds and the page says that it cannot answer
+- **THEN** the cost of the question stands below that text
+
+#### Scenario: Network error
+
+- **WHEN** the request to Gemini fails
+- **THEN** there is no cost line and the month total is unchanged
+
+### Requirement: Cost that cannot be estimated
+
+When the usage is missing or malformed, or the answering model has no price, the reply SHALL say `這題的花費無法估算`. The question MUST count neither in the total nor in the number of questions, and MUST NOT be shown as 0.
+
+#### Scenario: Unknown model
+
+- **WHEN** a response names a model without a price
+- **THEN** the reply says that its cost cannot be estimated, and the total is unchanged
+
+### Requirement: Month total
+
+Under 問問你的帳 the page SHALL show the kept total and number of questions of the server's current month, from the moment it opens. It MUST tell apart 本月還沒有提問, 本月花費無法估算 (this page asked, nothing is kept) and 本月花費暫時讀不到 (the total could not be read, or this question could not be kept), and MUST NOT show 0 for any of them.
+
+#### Scenario: Unreadable total
+
+- **WHEN** the kept costs cannot be read
+- **THEN** the line reads 本月花費暫時讀不到 and questions still work
+
+#### Scenario: New month
+
+- **WHEN** a reply arrives after midnight on the first of a month
+- **THEN** the line shows the total of the new month
+
+### Requirement: Which month total wins
+
+Replies can arrive out of order. The later month SHALL win, and within a month the higher number of questions, so the total never falls. Totals that could not be read MUST NOT replace those of a later question. Once a question's totals could not be read, the line says so until a later question brings readable ones, because those of an earlier question could lack it.
+
+#### Scenario: Earlier reply arrives last
+
+- **WHEN** the reply to an earlier question arrives after a later one, with a smaller count or without totals
+- **THEN** the total of the later one stays
+
+### Requirement: Sheet of the costs
+
+The month line SHALL open the sheet 提問花費: the month, its total, count and average, the cost of each question of the open conversation, the earlier months newest first, and a note that this is an estimate for this page only. Empty sections are left out. Without a total the text of the month line stands in its place. An earlier month with a broken record MUST read 暫時讀不到. Closing gives the focus back to the month line.
+
+#### Scenario: One earlier month is broken
+
+- **WHEN** a record of an earlier month cannot be read as a cost
+- **THEN** only the row of that month reads 暫時讀不到

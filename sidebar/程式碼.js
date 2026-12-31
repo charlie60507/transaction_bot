@@ -70,6 +70,7 @@ function doGet(e) {
   t.sheetUrl = 'https://docs.google.com/spreadsheets/d/' + CFG.SPREADSHEET_ID + '/edit';
   t.homeSnapshot = readHomeSnapshot_();
   t.weeklyReport = readWeeklyReport_();
+  t.askCosts = readAskCostsText_();   // ask_ledger.js
   return t.evaluate()
     .setTitle('交易工具')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
@@ -80,7 +81,7 @@ function doGet(e) {
 // Properties need no extra scope and do not expire. A property value holds 9 KB (the store 500 KB),
 // so the text is base64-encoded and split into parts under one key prefix, each stamped
 // `<generation>|<parts>|<index>|`. Script Properties also hold GEMINI_API_KEY, HEADER and
-// SORT_ORDER: only keys with the given prefix are ever written or deleted here.
+// SORT_ORDER, and the costs of the questions (ask_ledger.js): only keys with the given prefix are ever written or deleted here.
 // The content is the owner's private data. Nothing in this section may log it, errors included.
 const KEPT_PART = 8000;
 

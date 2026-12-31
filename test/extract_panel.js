@@ -94,7 +94,7 @@ function loadPanel(opts) {
   const script = extractInlineScript(fs.readFileSync(PANEL, 'utf8'))
     .replace('<?= now.year ?>', String(now.year)).replace('<?= now.month ?>', String(now.month))
     .replace('<?= now.day ?>', String(now.day)).replace('<?= sheetUrl ?>', 'https://example.invalid/sheet')
-    .replace('<?= homeSnapshot ?>', opts.snapshot || '').replace('<?= weeklyReport ?>', opts.weekly || '');
+    .replace('<?= homeSnapshot ?>', opts.snapshot || '').replace('<?= weeklyReport ?>', opts.weekly || '').replace('<?= askCosts ?>', opts.costs || '');
   const fakes = opts.fakes || {}, calls = [], timers = [], logs = [];
   function node(id) {
     const classes = new Set(), attrs = {};
