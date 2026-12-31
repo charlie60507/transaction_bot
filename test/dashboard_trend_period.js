@@ -83,7 +83,7 @@ function testHeader() {
     assert.ok(c.indexOf('>2026 年 11 月</div>') >= 0, '(1) ' + tab + ': and the stepper');
     assert.ok(c.indexOf('回到這個月') < 0, '(1) ' + tab + ': nothing to go back to');
   });
-  ['home', 'search'].forEach(tab => { show(p, { tab }); assert.strictEqual(p.nodes['dashboard-controls'].innerHTML, '', '(1) no period control on ' + tab); });
+  show(p, { tab: 'home' }); assert.strictEqual(p.nodes['dashboard-controls'].innerHTML, '', '(1) no period control on home');
   ['2026-05', '2025'].forEach(scope => {
     show(p, { tab: 'trend', scope });
     assert.ok(p.nodes['dashboard-controls'].innerHTML.indexOf('data-goov="back">回到這個月</button>') >= 0, '(1) ' + scope + ': the way back');

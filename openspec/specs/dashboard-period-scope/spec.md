@@ -40,7 +40,7 @@ Switching from 年 to 月 SHALL keep the remembered month inside the selected ye
 
 ### Requirement: 首頁 ignores the period
 
-首頁 and 搜尋 SHALL NOT show the period controls. The card on 首頁 MUST always be the current month, and 待記帳 MUST NOT be filtered by the selected period.
+首頁 SHALL NOT show the period controls. The card on 首頁 MUST always be the current month, and 待記帳 MUST NOT be filtered by the selected period.
 
 #### Scenario: Another month selected
 

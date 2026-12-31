@@ -27,7 +27,7 @@ function run() {
   assert.ok(!/'tag'/.test(sigSrc), "'tag' is not among txnsSignature's fields");
 
   const pages = Array.from(loadPanel().PAGES, function (p) { return p[0]; });
-  assert.deepStrictEqual(pages, ['home', 'analysis', 'trend', 'search'], 'the pages are exactly 首頁 / 總覽 / 趨勢 / 搜尋');
+  assert.deepStrictEqual(pages, ['home', 'analysis', 'trend'], 'the pages are exactly 首頁 / 總覽 / 趨勢');
 
   const server = fs.readFileSync(SERVER, 'utf8');
   const bot = fs.readFileSync(BOT, 'utf8');

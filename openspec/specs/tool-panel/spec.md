@@ -1,6 +1,6 @@
 ## Purpose
 
-The dashboard page as a whole: how it is served, its frame, its four pages, 復原, and the states every page shares.
+The dashboard page as a whole: how it is served, its frame, its three pages and the ways into search, 復原, and the states every page shares.
 
 ## Requirements
 
@@ -20,9 +20,9 @@ The dashboard SHALL be served by `doGet` as one page, `ToolPanel.html`, running 
 - **WHEN** the browser is in another time zone
 - **THEN** the current month and day are those of Asia/Taipei
 
-### Requirement: Four pages
+### Requirement: Three pages
 
-The page SHALL offer 首頁, 總覽, 趨勢 and 搜尋, opening on 首頁. They MUST be a bottom bar on a phone, with ＋ in its middle, and tabs in the header from 900 px. Changing the page closes open lists and the editor.
+The page SHALL offer 首頁, 總覽 and 趨勢, opening on 首頁. They MUST be a bottom bar on a phone, with ＋ in its middle, and tabs in the header from 900 px. Beside them a 搜尋 button opens search; it is no page and MUST NOT be marked as the current one. Changing the page closes open lists and the editor.
 
 #### Scenario: Opening the dashboard
 
@@ -34,14 +34,19 @@ The page SHALL offer 首頁, 總覽, 趨勢 and 搜尋, opening on 首頁. They 
 - **WHEN** the owner opens a category on 總覽, moves to 趨勢 and back
 - **THEN** 總覽 shows with no list open
 
+#### Scenario: The 搜尋 button
+
+- **WHEN** the owner presses 搜尋 in the bottom bar on 趨勢
+- **THEN** search opens over 趨勢, which stays the current page
+
 ### Requirement: Always within reach
 
-The spreadsheet link, the settings button and ＋ SHALL be available on every page. Settings MUST wait for the first load, because it shows and writes the lists of the sheet. The frame and the search field stay mounted while the page re-renders.
+The header SHALL offer search, the spreadsheet link and settings on every page, in that order, and ＋ MUST be available on each. Settings MUST wait for the first load, because it shows and writes the lists of the sheet. The frame and the search field stay mounted while the page re-renders.
 
 #### Scenario: Any page
 
 - **WHEN** the owner moves between the pages
-- **THEN** settings, the spreadsheet link and ＋ remain available
+- **THEN** search, the spreadsheet link, settings and ＋ remain available
 
 #### Scenario: Before the first load
 
@@ -97,7 +102,7 @@ Posting a row or a day, putting a row back, adding and deleting SHALL each offer
 
 ### Requirement: Readable on a phone and a desktop
 
-Every page SHALL work from 390 px without sideways scrolling, with controls of at least 44 by 44 px; the bars of a chart are tall but may be narrower. Day lists, the editor and the add form MUST open as sheets that keep the page behind them out of reach.
+Every page SHALL work from 390 px without sideways scrolling, with controls of at least 44 by 44 px; the bars of a chart are tall but may be narrower. Day lists, the editor and the add form MUST open as sheets, and search as a full-screen page, that keep the page behind them out of reach.
 
 #### Scenario: Phone width
 

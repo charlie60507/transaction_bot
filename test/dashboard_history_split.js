@@ -256,14 +256,14 @@ VIEWS.push(TREND_RENDERS[2]);
 VIEWS.push({ tab: 'analysis', scope: '2026-09', openHeatDay: '2026-9-25' });
 VIEWS.push({ tab: 'analysis', scope: '2024-02', openHeatDay: '2024-2-10' });
 VIEWS.push({ tab: 'home' }, { tab: 'home', openList: { kind: 'recent' } });
-['全聯', '彙整', '390', '文字日期', '薪資'].forEach(q => VIEWS.push({ tab: 'search', q }));
+['全聯', '彙整', '390', '文字日期', '薪資'].forEach(q => VIEWS.push({ tab: 'home', search: true, q }));
 
 function renderedDashboard(p) {
-  return ['load-note', 'dashboard-controls', 'home-card', 'dashboard-content', 'sheet-list'].map(id => p.nodes[id] ? p.nodes[id].innerHTML : '').join('');
+  return ['load-note', 'dashboard-controls', 'home-card', 'dashboard-content', 'search-results', 'sheet-list'].map(id => p.nodes[id] ? p.nodes[id].innerHTML : '').join('');
 }
 
 function show(p, v) {
-  Object.assign(p.state, { tab: 'analysis', scope: 'month', selYear: 2026, selMonth: 10, q: '', yearPick: null,
+  Object.assign(p.state, { tab: 'analysis', scope: 'month', selYear: 2026, selMonth: 10, search: false, q: '', yearPick: null,
     withProjects: false, trendMore: false, trendWinEnd: null }, v);
   delete p.state.openHeatDay; delete p.state.openList;
   p.openHeatDay = v.openHeatDay || null;
@@ -351,7 +351,7 @@ function testPartialViews() {
     assert.ok(ref.TXNS.filter(t => !t.posted).length > pendingLoaded, order + ': precondition, older pending rows exist too');
     assert.strictEqual(p.homeCard(), ref.homeCard(), order + ': this month\'s card needs only loaded months');
     // Search: loaded results, plus the note.
-    const search = body(p, { tab: 'search', q: '全聯' });
+    const search = body(p, { tab: 'home', search: true, q: '全聯' });
     assert.ok(search.indexOf('目前只搜尋 2025/10 起的交易') >= 0, order + ': search says older data is still loading');
     assert.strictEqual((search.match(/class="trow"/g) || []).length,
       Math.min(40, p.TXNS.filter(t => t.merchant.indexOf('全聯') >= 0).length), order + ': and lists the loaded matches');
@@ -544,11 +544,13 @@ function testBackgroundFailureAndRetry() {
   const month = show(p, { tab: 'analysis', scope: 'month' });
   assert.ok(month.indexOf('class="card sumcard"') >= 0 && month.indexOf('class="crow"') >= 0, 'the recent view stays usable');
   assert.ok(/平常一天 \$\d/.test(month), 'and its baseline, from loaded months only, is shown');
-  ['home', 'analysis', 'trend', 'search'].forEach(tab => {
+  ['home', 'analysis', 'trend'].forEach(tab => {
     show(p, { tab });
     assert.ok(p.nodes['load-note'].innerHTML.indexOf('完整歷史載入失敗:逾時') >= 0 && p.nodes['load-note'].innerHTML.indexOf('data-hretry') >= 0,
       tab + ': the failure and its retry are in view on every page');
   });
+  show(p, { tab: 'home', search: true });
+  assert.ok(/完整歷史載入失敗 · 目前只搜尋 2025\/10 起的交易.*data-hretry/.test(p.nodes['search-results'].innerHTML), 'search: on the search page itself');
   assert.ok(show(p, { tab: 'home' }).indexOf('完整歷史載入失敗 · 先列出 2025/10 起的待記帳') >= 0, '待記帳 says so too');
   // The recent view still edits; the edit's whole list would complete the history, so retry first.
   p.loadHistory();
