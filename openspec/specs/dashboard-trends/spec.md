@@ -1,12 +1,14 @@
 ## Purpose
 
-The 趨勢 tab: many periods side by side around the selected one.
+The 趨勢 page: many periods side by side around the selected one.
 
 ## Requirements
 
+
+
 ### Requirement: Spending chart around the selection
 
-趨勢 SHALL chart twelve months around the selected month, or every year since the first in year scope, as stacked bars of daily and project spending with an income line when there is income. A running period MUST be drawn faded. The window moves only as far as needed to keep the selection in view.
+趨勢 SHALL chart twelve months around the selected month, or every year since the first in 年, as bars of daily spending net of refunds. The selected bar MUST stand out. The window moves only as far as needed to keep the selection in view.
 
 #### Scenario: Select from the chart
 
@@ -18,29 +20,44 @@ The 趨勢 tab: many periods side by side around the selected one.
 - **WHEN** only eight months hold data
 - **THEN** eight bars are drawn
 
-### Requirement: Daily-only view
+### Requirement: Projects on request
 
-The chart SHALL offer 日常＋專案 and 只看日常. In month scope, 只看日常 MUST add the current baseline as a line and a three-month average.
+The chart SHALL show daily spending only until 含專案 is on, which adds the projects on top of each bar. In 月 a dashed line marks the current baseline, and 含專案 MUST NOT move it.
 
-#### Scenario: Daily only
+#### Scenario: Projects included
 
-- **WHEN** the owner chooses 只看日常 in month scope
-- **THEN** project segments disappear and the baseline and average lines appear
+- **WHEN** the owner turns 含專案 on
+- **THEN** each bar grows by its projects and the selected period reads 日常 plus 專案
 
-### Requirement: Period table with one expanded detail
+#### Scenario: Year scope
 
-Below the chart, 每月明細 or 每年明細 SHALL list the same periods newest first, with daily, each project and total outflow. The selected period MUST be expanded with its top five merchants, its subscription charges and a link to 總覽.
+- **WHEN** 年 is selected
+- **THEN** no dashed line is drawn
+
+### Requirement: The selected period in detail
+
+Below the chart, 趨勢 SHALL show the selected period's total with its comparison and a link to its categories on 總覽. 看更多 MUST show total outflow, projects, income, the subscriptions charged and the five merchants with the most spending.
 
 #### Scenario: Jump to the overview
 
-- **WHEN** the owner taps 在總覽看這個月
-- **THEN** 總覽 opens on that month
+- **WHEN** the owner taps 看類別
+- **THEN** 總覽 opens on that period
 
-### Requirement: Readable on a phone
+#### Scenario: Open the details
 
-At 640 px and below the periods SHALL be shown as blocks instead of a table, with total outflow always visible and no sideways scrolling needed.
+- **WHEN** the owner taps 看更多 and then another bar
+- **THEN** the details stay open and follow the selection
 
-#### Scenario: Phone width
+### Requirement: One honest axis
 
-- **WHEN** the page is 390 px wide
-- **THEN** each unselected period is one line with its 總流出
+Every bar chart SHALL have an axis from 0 with at most five steps of 1, 2 or 5 times a power of ten, and each bar's height MUST be its value on that axis. There is no control to change the kind of chart: the period decides it.
+
+#### Scenario: Large amounts
+
+- **WHEN** the highest month is 43,000
+- **THEN** the axis runs from 0 to 5 萬 in steps of 1 萬
+
+#### Scenario: More refunded than spent
+
+- **WHEN** a month's refunds exceed its spending
+- **THEN** its bar has no height and its figure keeps its sign

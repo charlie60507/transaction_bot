@@ -4,6 +4,8 @@ Recording how much of a card charge was the owner's own consumption, so that mon
 
 ## Requirements
 
+
+
 ### Requirement: Own consumption is stored beside the charge
 
 The `我的消費` column SHALL hold the owner's own part of a 支出 charge, located by header name and created on first use. Blank MUST mean the whole charge, zero means none of it, and an invalid or negative cell is treated as blank.
@@ -25,16 +27,16 @@ Totals, categories, calendar, trends, projects, subscriptions and the weekly rep
 #### Scenario: Dinner for friends
 
 - **WHEN** a 7,000 charge is split to 2,000
-- **THEN** every spending figure counts 2,000 and the row also shows 刷 7,000
+- **THEN** every spending figure counts 2,000 and the row also shows 代墊 $5,000
 
 #### Scenario: Transfer with a stray value
 
 - **WHEN** a 轉帳 row holds a 我的消費 value
 - **THEN** the value is ignored
 
-### Requirement: Split from the amount
+### Requirement: Split in the editor
 
-Tapping the amount of a 支出 row SHALL open and close the split editor. Other types MUST NOT get one. It saves on Enter or 確定, never on blur. A blank or an amount equal to the charge clears the split.
+拆分代墊 in the editor of a 支出 row SHALL open and close the split box. Other types MUST NOT get one. It saves on Enter or 確定, never on blur. A blank or an amount equal to the charge clears the split.
 
 #### Scenario: Clear a split
 

@@ -4,9 +4,11 @@ Getting a usable dashboard on screen quickly without ever showing a number compu
 
 ## Requirements
 
+
+
 ### Requirement: Recent months first
 
-The page SHALL first load the transactions of the recent 13 months with the settings, render, then fetch the older rows once in the background.
+The page SHALL first load the transactions of the recent 13 months with the settings, render, then fetch the older rows once in the background. A kept home result MUST only bridge the wait for this load.
 
 #### Scenario: Opening the dashboard
 
@@ -20,21 +22,26 @@ The page SHALL first load the transactions of the recent 13 months with the sett
 
 ### Requirement: No partial numbers
 
-A figure that needs rows not yet loaded SHALL show a loading text instead of a number. This MUST cover project running totals, baselines, year scopes, trends and the pending count.
+A figure that needs rows not yet loaded SHALL show a loading text instead of a number. This MUST cover project running totals, baselines, year scopes, trends and, without a kept home result, the pending count.
 
 #### Scenario: Project started years ago
 
 - **WHEN** a project's start month is not loaded yet
 - **THEN** its running total shows 載入完整歷史中…
 
-### Requirement: Failed history can be retried
+### Requirement: Failed loads can be retried
 
-If the background read fails, loaded views SHALL keep working, figures that need the history MUST say that it failed, and a retry control is offered on every tab.
+If the first or the background read fails, what is on screen SHALL keep working, figures that need the missing rows MUST NOT be shown, and 重試 is offered on every page.
 
 #### Scenario: Retry
 
 - **WHEN** the owner presses 重試 and the read succeeds
 - **THEN** the waiting figures appear
+
+#### Scenario: First load fails with a kept result
+
+- **WHEN** the first read fails while the kept home result is on screen
+- **THEN** 首頁 keeps it, marked 更新失敗, and 總覽 and 趨勢 show no figure
 
 ### Requirement: Refresh sends only recent rows
 

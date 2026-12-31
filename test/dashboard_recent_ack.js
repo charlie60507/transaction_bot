@@ -25,7 +25,7 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
-const { extractFunction, loadFns } = require('./extract_panel');
+const { extractFunction, loadPage } = require('./extract_panel');
 const { Sheet } = require('./dashboard_txn_read');
 
 const SERVER = path.resolve(__dirname, '..', 'sidebar', '程式碼.js');
@@ -48,6 +48,7 @@ class EditableSheet extends Sheet {
     range.getValue = function () { return range.getValues()[0][0]; };
     range.setNumberFormat = function () { return range; };
     range.setDataValidation = function () { return range; };
+    range.copyTo = function (target) { target.setValues(range.getValues()); };
     return range;
   }
   deleteRow(row) { this.rows.splice(row - 1, 1); }
@@ -70,7 +71,7 @@ function formatDate(date, tz, pattern) {
 
 const SERVER_FNS = ['txnKey_', 'asTxnKey_', 'isDisplayedTxn_', 'getRowIdColIndex_', 'ensureRowIdColIndex_',
   'findRowByKey_', 'getAllTxns', 'txnsFromRows_', 'txnFromRow_', 'nextOccurrence_', 'rowYmdt_', 'recentSince_', 'recentAck_',
-  'txnSnapshot_', 'snapshotOfRows_', 'rowDays_', 'olderFingerprint_', 'fingerprintCell_', 'renumbersOlderSiblings_', 'getDashboardData', 'deleteTxn', 'getOrCreateDeleted_', 'locateRowById_', 'recentWindow_', 'getRecentTxns', 'writeTxnPatch_', 'updateTxns',
+  'txnSnapshot_', 'snapshotOfRows_', 'rowDays_', 'olderFingerprint_', 'fingerprintCell_', 'renumbersOlderSiblings_', 'getDashboardData', 'deleteTxn', 'restoreTxn', 'getOrCreateDeleted_', 'locateRowById_', 'recentWindow_', 'getRecentTxns', 'writeTxnPatch_', 'updateTxns',
   'rowCategory_', 'rowMine_', 'getMineColIndex_', 'ensureMineColIndex_', 'headerRow_', 'rowHM_', 'hmFromHms_',
   'isAmountCorrectionType_', 'updateTxn', 'addTxn', 'insertPositionForDate_', 'lastDataRow_', 'cellDateTime_',
   'sheetHasRowId_', 'sheetHasBaseKey_', 'monthsBackStart_', 'recentSnapshot_', 'txnsOnSide_', 'loadedFingerprint_',
@@ -106,6 +107,7 @@ function loadServer(sheet, opts) {
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) }
   };
   sandbox.clock = clock;
+  sandbox.sheets = sheets;
   vm.createContext(sandbox);
   vm.runInContext(SERVER_FNS.map(n => extractFunction(src, n)).join('\n'), sandbox);
   sandbox.calls = calls;
@@ -295,21 +297,11 @@ function testCompositeIds() {
 }
 
 // ---------------------------------------------------------------- client
-const PANEL_FNS = ['txnsSignature', 'adoptTxns', 'ackTxns', 'spliceAt', 'historyComplete', 'txnById', 'nextMutation', 'isStale', 'settle',
-  'refreshTxns', 'focusKey', 'focusMatches', 'focusIndex', 'repaint', 'revertTxn', 'applyEdit',
-  'ensureTextRowKey', 'textTxn', 'textRowKey', 'resolveTextRowId', 'rawDraftKey', 'draftKey',
-  'textRowLineage', 'dropTextRowState', 'reconcileTextRowIds', 'preservePendingAddRows',
-  'beginRowWrite', 'endRowWrite', 'enqueueRowWrite', 'enqueueRowWrites', 'rowWriteBlocked', 'pumpRowWrites',
-  'finishRowWrite', 'sendRowDelete', 'sendRowPatches', 'maybeRefresh', 'resumeRowWrites', 'cancelRowWrites',
-  'textDraft', 'draftValue', 'captureDraft', 'hasActiveComposition', 'textWriteQueue',
-  'textInputMatches', 'syncTextCopies', 'nextTextRequestToken', 'normalizedTextValue',
-  'issueTextSave', 'drainTextWrite', 'saveTextDraft', 'trySendRowCommit', 'commitRow',
-  'trySendDelete', 'cancelDeleteIntent', 'closeDelModal', 'submitAdd', 'closeAddModal'];
 
 // Just enough document for submitAdd's form and the modal close paths: every id resolves.
 function formDocument(values) {
   const nodes = {};
-  function node(v) { return { value: v === undefined ? '' : v, disabled: false, innerHTML: '', classList: { add() {}, remove() {} } }; }
+  function node(v) { return { value: v === undefined ? '' : v, disabled: false, innerHTML: '', classList: { add() {}, remove() {}, contains: () => false } }; }
   Object.keys(values || {}).forEach(id => { nodes[id] = node(values[id]); });
   return {
     nodes, activeElement: null, querySelector: () => null, querySelectorAll: () => [],
@@ -329,7 +321,7 @@ function client(payload) {
     addTxn(fields) { rec.adds.push(Object.assign({ fields }, take())); },
     deleteTxn(arg) { rec.deletes.push(Object.assign({ arg }, take())); }
   };
-  const fns = loadFns(PANEL_FNS, {
+  const fns = loadPage({
     TXNS: [], OLDER_FP: null,
     HISTORY: { complete: true, before: null, loadedFp: null, loading: false, failed: null },
     MUTATION_SEQ: 0, INFLIGHT: 0, STALE_DROPPED: false, REFRESHING: false,
@@ -337,7 +329,6 @@ function client(payload) {
     TEXT_CANCEL_BLURS: {}, ROW_COMMIT_INTENTS: {}, ACTIVE_COMPOSITIONS: {}, PENDING_REPAINT: false,
     COMPOSITION_FLUSH_SCHEDULED: false, TEXT_ROW_SERIAL: 0, TEXT_REMOVED_ROW_KEYS: {},
     PENDING_ADD_ROWS: {}, ROW_ACTIVE_WRITES: {}, ROW_DELETE_INTENTS: {}, ROW_WRITE_QUEUE: { active: null, items: [] },
-    pendingDelId: null, pendingDelRowKey: null, delBusy: false, openSplit: null,
     addHeatDate: null, state: {}, openHeatDay: null,
     google: { script: { run } },
     render() {}, toast() {}, setTimeout(fn) { fn(); return 1; },
@@ -527,7 +518,7 @@ function testOwnWritesStayIncremental() {
     const rowKey = page.textRowKey(rowId);
     const before = page.rec.deletes.length;
     const readsBefore = page.rec.reads.length;
-    page.ROW_DELETE_INTENTS[rowKey] = { sent: false, button: null };
+    page.ROW_DELETE_INTENTS[rowKey] = { sent: false };
     page.trySendDelete(rowKey);
     assert.strictEqual(page.rec.deletes.length, before + 1, label + ': the delete is sent');
     const res = wire(server.deleteTxn(page.rec.deletes[before].arg));

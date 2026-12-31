@@ -245,44 +245,38 @@ const VIEWS = [];
   });
 });
 // #103: 趨勢 月 shows a 12-month window that ends at state.trendWinEnd. 2026-09 with the window ending
-// there starts at the first loaded month (2025-10); in 只看日常 its first two 3-month-average points
-// read 2025-08 and 2025-09, which a partial load does not have. 'month' is the default window,
-// 2025-11..2026-10, whose average reads back to 2025-09.
-const TREND_DAILY = [
-  { tab: 'trend', scope: '2026-09', trendWinEnd: '2026-09', trendMode: 'daily' },
-  { tab: 'trend', scope: 'month', trendMode: 'daily' },
-  { tab: 'trend', scope: '2026-03', trendMode: 'daily' },
-];
+// there starts at the first loaded month (2025-10); 'month' is the default window, 2025-11..2026-10.
 const TREND_RENDERS = [
   { tab: 'trend', scope: 'month' },
   { tab: 'trend', scope: '2026-09' },
   { tab: 'trend', scope: '2026-09', trendWinEnd: '2026-09' },
 ];
-TREND_DAILY.concat([TREND_RENDERS[2]]).forEach(v => VIEWS.push(v));
+VIEWS.push(TREND_RENDERS[2]);
+[{ tab: 'trend', scope: 'month' }, { tab: 'trend', scope: '2025' }, { tab: 'analysis', scope: 'year' }].forEach(v => VIEWS.push(Object.assign({ withProjects: true, trendMore: true }, v)));
 VIEWS.push({ tab: 'analysis', scope: '2026-09', openHeatDay: '2026-9-25' });
 VIEWS.push({ tab: 'analysis', scope: '2024-02', openHeatDay: '2024-2-10' });
-[['all', false], ['all', true], ['year', false], ['year', true]].forEach(([inboxScope, inboxDone]) => VIEWS.push({ tab: 'inbox', inboxScope, inboxDone }));
-['全聯', '彙整', '390', '文字日期', '薪資'].forEach(q => VIEWS.push({ tab: 'analysis', scope: 'month', q }));
+VIEWS.push({ tab: 'home' }, { tab: 'home', openList: { kind: 'recent' } });
+['全聯', '彙整', '390', '文字日期', '薪資'].forEach(q => VIEWS.push({ tab: 'search', q }));
 
 function renderedDashboard(p) {
-  return p.nodes['dashboard-controls'].innerHTML + p.nodes['dashboard-content'].innerHTML;
+  return ['load-note', 'dashboard-controls', 'home-card', 'dashboard-content', 'sheet-list'].map(id => p.nodes[id] ? p.nodes[id].innerHTML : '').join('');
 }
 
 function show(p, v) {
-  Object.assign(p.state, { tab: 'analysis', scope: 'month', selYear: 2026, selMonth: 10, q: '', inboxScope: 'all', inboxDone: false,
-    trendMode: 'all', trendWinEnd: null }, v);
-  delete p.state.openHeatDay;
+  Object.assign(p.state, { tab: 'analysis', scope: 'month', selYear: 2026, selMonth: 10, q: '', yearPick: null,
+    withProjects: false, trendMore: false, trendWinEnd: null }, v);
+  delete p.state.openHeatDay; delete p.state.openList;
   p.openHeatDay = v.openHeatDay || null;
-  p.openRow = null;
+  p.openList = v.openList || null;
   p.render();
   // _textKey is a client-only row identity numbered in adoption order; it is not data.
   return renderedDashboard(p).replace(/text-row-\d+/g, 'text-row');
 }
 const label = v => JSON.stringify(v);
-/** Only the tab's own content, without the header (whose inbox badge carries its own state). */
+/** Only the page's own content, without the notes above it. */
 function body(p, v) {
   show(p, v);
-  const h = v.q ? p.searchPanel(v.q) : (v.tab === 'trend' ? p.trendTab() : (v.tab === 'inbox' ? p.inboxTab() : p.periodTab()));
+  const h = v.q ? p.searchPanel(v.q) : (v.tab === 'trend' ? p.trendTab() : (v.tab === 'home' ? p.homeCard() + p.pendingSection() : p.overviewTab()));
   return h.replace(/text-row-\d+/g, 'text-row');
 }
 
@@ -316,54 +310,50 @@ function testPartialViews() {
     assert.ok(p.TXNS.every(t => ymKey(t) >= BEFORE_KEY), order + ': only the recent months are on the page');
 
     // Views that need older rows wait instead of showing a partial number.
-    // 總覽: a period before the loaded months. 趨勢: every view but the windows inside them in
-    // 日常＋專案 (#103): 年 needs every year, an older month's window reaches before them, and 只看日常
-    // needs the two months before its window.
-    const renders = v => TREND_RENDERS.some(r => label(r) === label(v));
+    // 總覽: a period before the loaded months. 趨勢: every view but the windows inside them (#103): 年
+    // needs every year and an older month's window reaches before them.
+    const renders = v => TREND_RENDERS.some(r => r.scope === v.scope && (r.trendWinEnd || null) === (v.trendWinEnd || null));
     const needsHistory = VIEWS.filter(v => !v.q && ((v.tab === 'analysis' &&
       (/^(2025|2024|2023)$/.test(v.scope) || /^(2025-09|2024-02)$/.test(v.scope))) || (v.tab === 'trend' && !renders(v))));
-    assert.ok(TREND_DAILY.every(v => needsHistory.indexOf(v) >= 0), order + ': precondition, every 只看日常 view is checked');
     assert.ok(needsHistory.some(v => v.tab === 'trend' && v.scope === 'year'), order + ': precondition, 年 of the current year is checked too');
     needsHistory.concat([{ tab: 'trend', scope: '2026' }]).forEach(v => {
       const h = body(p, v);
       assert.ok(h.indexOf(WAIT) >= 0, order + ': ' + label(v) + ' shows the loading state');
-      assert.ok(h.indexOf('class="panel hero"') < 0 && h.indexOf('row-card') < 0 && h.indexOf('class="tchart"') < 0 && h.indexOf('class="mtable') < 0,
+      assert.ok(!/\$\d/.test(h) && h.indexOf('class="crow"') < 0 && h.indexOf('class="bars') < 0,
         order + ': ' + label(v) + ' shows no number at all');
     });
     // #80: a loaded month's baseline is the median of the 12 months before it from 2025-10 on, all
-    // inside the first load, so a loaded month shows everything — baseline, chips, 3-month average
-    // — exactly as a full load does, and nothing waits.
+    // inside the first load, so a loaded month shows everything, its comparison included, exactly as a full load does, and nothing waits.
     ['month', '2026-09', '2025-10'].forEach(scope => {
       const v = { tab: 'analysis', scope };
       const h = body(p, v);
-      assert.ok(h.indexOf('class="panel hero"') >= 0, order + ': ' + scope + ' renders its totals');
+      assert.ok(h.indexOf('class="card sumcard"') >= 0, order + ': ' + scope + ' renders its totals');
       assert.ok(h.indexOf(WAIT) < 0, order + ': ' + scope + ' needs only loaded months');
       assert.strictEqual(h, body(ref, v), order + ': ' + scope + ': every total, baseline, list and calendar equals a full load\'s');
     });
-    assert.ok(/常態（11 個月中位數）\$/.test(body(p, { tab: 'analysis', scope: '2026-09' })), order + ': 2026-09 is compared with the 11 months from 2025-10');
+    assert.ok(/(比|接近)平常一個月/.test(body(p, { tab: 'analysis', scope: '2026-09' })), order + ': 2026-09 is compared with the 11 months from 2025-10');
     TREND_RENDERS.forEach(v => {
       const h = body(p, v);
-      assert.ok(h.indexOf(WAIT) < 0 && h.indexOf('class="tchart"') >= 0, order + ': ' + label(v) + ' needs only loaded months and renders');
+      assert.ok(h.indexOf(WAIT) < 0 && h.indexOf('class="bars') >= 0, order + ': ' + label(v) + ' needs only loaded months and renders');
       assert.strictEqual(h, body(ref, v), order + ': ' + label(v) + ' equals a full load\'s');
     });
-    assert.ok(/<tr class="sel" aria-selected="true"><td>26\/09<\/td>/.test(body(p, TREND_RENDERS[2])) &&
+    assert.ok(body(p, TREND_RENDERS[2]).indexOf('data-tsel="2026-09" aria-pressed="true"') >= 0 &&
       body(p, TREND_RENDERS[2]).indexOf('data-tsel="2025-10"') >= 0 && body(p, TREND_RENDERS[2]).indexOf('data-tsel="2025-09"') < 0,
       order + ': the window ending 2026-09 starts at the first loaded month');
-    // The 待記帳 badge and totals cover every date, so they wait; the loaded rows stay workable.
-    const inbox = show(p, { tab: 'inbox', inboxScope: 'all' });
-    assert.ok(inbox.indexOf('<span class="tsub">' + WAIT + '</span>') >= 0, order + ': the inbox badge waits');
-    assert.ok(inbox.indexOf('筆待處理') < 0, order + ': no pending count is shown as the whole backlog');
-    assert.ok(inbox.indexOf('下面只列 2025/10 起的待記帳') >= 0, order + ': the queue says it lists the loaded months only');
-    assert.ok(inbox.indexOf('全部記帳完成') < 0, order + ': and never claims the backlog is empty');
+    // The 待記帳 count and totals cover every date, so they wait; the loaded rows stay workable.
+    const home = show(p, { tab: 'home' });
+    assert.ok(home.indexOf('<div class="pend-note">' + WAIT + ' · 先列出 2025/10 起的待記帳</div>') >= 0, order + ': 待記帳 says it lists the loaded months only');
+    assert.ok(home.indexOf('class="pend-n num') < 0, order + ': no pending count is shown as the whole backlog');
+    assert.ok(home.indexOf('全部記完了') < 0, order + ': and never claims the backlog is empty');
     const pendingLoaded = p.TXNS.filter(t => !t.posted).length;
     assert.ok(pendingLoaded > 0, order + ': precondition, loaded pending rows exist');
-    assert.strictEqual((inbox.match(/class="erow"/g) || []).length, pendingLoaded, order + ': every loaded pending row is listed and editable');
+    assert.strictEqual((home.match(/class="tpost"/g) || []).length, pendingLoaded, order + ': every loaded pending row is listed and can be posted');
     assert.ok(ref.TXNS.filter(t => !t.posted).length > pendingLoaded, order + ': precondition, older pending rows exist too');
-    assert.strictEqual(show(p, { tab: 'inbox', inboxScope: 'year' }).indexOf('下面只列'), -1, order + ': 本年 is fully loaded and needs no note');
+    assert.strictEqual(p.homeCard(), ref.homeCard(), order + ': this month\'s card needs only loaded months');
     // Search: loaded results, plus the note.
-    const search = body(p, { tab: 'analysis', scope: 'month', q: '全聯' });
+    const search = body(p, { tab: 'search', q: '全聯' });
     assert.ok(search.indexOf('目前只搜尋 2025/10 起的交易') >= 0, order + ': search says older data is still loading');
-    assert.strictEqual((search.match(/class="erow( done)?"/g) || []).length,
+    assert.strictEqual((search.match(/class="trow"/g) || []).length,
       Math.min(40, p.TXNS.filter(t => t.merchant.indexOf('全聯') >= 0).length), order + ': and lists the loaded matches');
 
     // The background read lands: one merge, one repaint, and every view equals a full load.
@@ -548,14 +538,18 @@ function testBackgroundFailureAndRetry() {
   assert.strictEqual(p.HISTORY.complete, false, 'a failed read leaves the history incomplete');
   const all = body(p, { tab: 'analysis', scope: '2024' });
   assert.ok(all.indexOf('完整歷史載入失敗') >= 0 && all.indexOf('data-hretry') >= 0, 'an older year shows the failure and a retry control');
-  assert.ok(all.indexOf('<button class="ev-toggle" style="margin-left:6px" data-hretry title="逾時">重試</button>') >= 0,
+  assert.ok(all.indexOf('<button type="button" class="retry" data-hretry title="逾時">重試</button>') >= 0,
     'the retry control is a well-formed button carrying the error');
-  assert.ok(all.indexOf('class="panel hero"') < 0, 'and still no partial number');
+  assert.ok(!/\$\d/.test(all), 'and still no partial number');
   const month = show(p, { tab: 'analysis', scope: 'month' });
-  assert.ok(month.indexOf('class="panel hero"') >= 0 && month.indexOf('row-card') >= 0, 'the recent view stays usable');
-  assert.ok(month.indexOf('data-hretry') >= 0, 'with the retry control in view');
-  assert.ok(/常態（\d+ 個月中位數）/.test(month), 'and its baseline, from loaded months only, is shown');
-  assert.ok(show(p, { tab: 'inbox' }).indexOf('<span class="tsub">完整歷史載入失敗</span>') >= 0, 'the inbox badge says so too');
+  assert.ok(month.indexOf('class="card sumcard"') >= 0 && month.indexOf('class="crow"') >= 0, 'the recent view stays usable');
+  assert.ok(/平常一天 \$\d/.test(month), 'and its baseline, from loaded months only, is shown');
+  ['home', 'analysis', 'trend', 'search'].forEach(tab => {
+    show(p, { tab });
+    assert.ok(p.nodes['load-note'].innerHTML.indexOf('完整歷史載入失敗:逾時') >= 0 && p.nodes['load-note'].innerHTML.indexOf('data-hretry') >= 0,
+      tab + ': the failure and its retry are in view on every page');
+  });
+  assert.ok(show(p, { tab: 'home' }).indexOf('完整歷史載入失敗 · 先列出 2025/10 起的待記帳') >= 0, '待記帳 says so too');
   // The recent view still edits; the edit's whole list would complete the history, so retry first.
   p.loadHistory();
   const again = take(p, 'getTxnsBefore');

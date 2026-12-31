@@ -58,6 +58,12 @@ class Range {
     return this;
   }
   setValue(value) { return this.setValues([[value]]); }
+  copyTo(target) {
+    this.getValues().forEach((line, r) => {
+      const row = target.sheet.ensureRow(target.row - 1 + r);
+      line.forEach((v, c) => { row[target.col - 1 + c] = v; });
+    });
+  }
   setNumberFormat() { return this; }
   setDataValidation() {
     if (this.sheet.failDataValidation) throw new Error('fixture validation failure');
@@ -270,7 +276,7 @@ function run() {
 
   let dashboardTxns = server.getAllTxns();
   let dashboard = loadFns(
-    ['isConsumption', 'inScope', 'sumScope', 'daysInMonth', 'sum', 'median', 'isIncome', 'isRefund', 'heatDaysForMonth',
+    ['isConsumption', 'inScope', 'sumScope', 'daysInMonth', 'sum', 'isIncome', 'isRefund', 'heatDaysForMonth',
       'ymKey', 'addMonths', 'projectStart', 'isProjectCat', 'curPartialKey', 'monthTotals', 'trendRows'],
     { TXNS: dashboardTxns, NOW: { year: 2026, month: 9, day: 30 }, PROJECTS: [], BASE_FLOOR: '2025-10' }
   );

@@ -17,7 +17,7 @@
  * NOT evidence that the symptom is gone on the phone: that needs the deployed dashboard.
  */
 const assert = require('assert');
-const { loadFns } = require('./extract_panel');
+const { loadPage } = require('./extract_panel');
 
 function row(id, merchant, overrides) {
   return Object.assign({
@@ -58,7 +58,7 @@ function recordingRun(rec) {
 function fakeNode(value) {
   return {
     value: value === undefined ? '' : value, disabled: false, hidden: false,
-    innerHTML: '', textContent: '', classList: { add: function () {}, remove: function () {} }
+    innerHTML: '', textContent: '', classList: { add: function () {}, remove: function () {}, contains: function () { return false; } }, setAttribute: function () {}
   };
 }
 function domStub(fields) {
@@ -75,24 +75,11 @@ const ADD_FORM = {
   'a-source': '現金', 'a-mer': '午餐', 'a-cat': '飲食'
 };
 
-const PANEL_FNS = ['txnsSignature', 'adoptTxns', 'ackTxns', 'spliceAt', 'historyComplete', 'txnById', 'nextMutation', 'isStale', 'settle',
-  'refreshTxns', 'focusKey', 'focusMatches', 'focusIndex', 'repaint', 'revertTxn', 'applyEdit',
-  'ensureTextRowKey', 'textTxn', 'textRowKey', 'resolveTextRowId', 'rawDraftKey', 'draftKey',
-  'textRowLineage', 'dropTextRowState', 'reconcileTextRowIds', 'preservePendingAddRows',
-  'beginRowWrite', 'endRowWrite', 'enqueueRowWrite', 'enqueueRowWrites', 'rowWriteBlocked', 'pumpRowWrites',
-  'finishRowWrite', 'sendRowDelete', 'sendRowPatches', 'maybeRefresh', 'resumeRowWrites', 'cancelRowWrites',
-  'textDraft', 'draftValue', 'captureDraft', 'hasActiveComposition',
-  'textWriteQueue', 'textInputMatches', 'syncTextCopies', 'nextTextRequestToken',
-  'markComposition', 'releaseComposition', 'beginComposition', 'endComposition', 'cancelTextDraft', 'consumeTextCancel',
-  'isImeKeyEvent', 'handleTextKeydown', 'normalizedTextValue', 'issueTextSave', 'drainTextWrite',
-  'saveTextDraft', 'trySendRowCommit', 'commitRow', 'applySplit', 'bulkPost',
-  'submitAdd', 'openDelModal', 'confirmDelete', 'cancelDeleteIntent', 'trySendDelete', 'closeDelModal', 'closeAddModal',
-  'chargedOf', 'isSplitTxn', 'fmt'];
 
 function harness(initial) {
   const rec = { calls: [], deletes: [], adds: [], reads: [] };
   const toasts = [];
-  const fns = loadFns(PANEL_FNS, {
+  const fns = loadPage({
     TXNS: serverCopy(initial),
     MUTATION_SEQ: 0, INFLIGHT: 0, STALE_DROPPED: false, REFRESHING: false, OLDER_FP: null,
     HISTORY: { complete: true, before: null, loadedFp: null, loading: false, failed: null },
@@ -101,7 +88,6 @@ function harness(initial) {
     COMPOSITION_FLUSH_SCHEDULED: false, TEXT_ROW_SERIAL: 0, TEXT_REMOVED_ROW_KEYS: {},
     PENDING_ADD_ROWS: {}, ROW_ACTIVE_WRITES: {}, ROW_DELETE_INTENTS: {},
     ROW_WRITE_QUEUE: { active: null, items: [] },
-    pendingDelId: null, pendingDelRowKey: null, openSplit: null, addHeatDate: null,
     state: {}, openHeatDay: null, NOW: { year: 2026, month: 8, day: 12 },
     google: { script: { run: recordingRun(rec) } },
     render: function () {},
@@ -251,7 +237,7 @@ function run() {
   {
     const h = harness(base);
     h.commitRow(A.id, true);
-    h.openDelModal(X.id); h.confirmDelete();
+    h.deleteTxnRow(X.id);
     assert.strictEqual(h.deletes.length, 0, 'AC6a: the delete waits behind A\'s write');
     okAll(h.calls[0]);
     assert.strictEqual(h.posted(A.id), true, 'AC6a: A stays posted');
@@ -272,7 +258,7 @@ function run() {
     const h = harness(base);
     h.commitRow(A.id, true);
     h.applyEdit(X.id, 'cat', '交通');
-    h.openDelModal(X.id); h.confirmDelete();
+    h.deleteTxnRow(X.id);
     assert.strictEqual(h.calls.length, 1, 'AC6b: X\'s write is queued, not sent');
     assert.strictEqual(h.deletes.length, 0, 'AC6b: the delete is queued too');
     okAll(h.calls[0]);
@@ -296,7 +282,7 @@ function run() {
     const h = harness(base);
     h.commitRow(A.id, true);
     h.applyEdit(X.id, 'cat', '交通');
-    h.openDelModal(X.id); h.confirmDelete();
+    h.deleteTxnRow(X.id);
     okAll(h.calls[0]);
     h.calls[1].success({ ok: true, results: [{ id: X.id, ok: false, error: 'boom' }] });
     assert.strictEqual(h.deletes.length, 0, 'AC6c: a delete whose earlier write failed is never sent');

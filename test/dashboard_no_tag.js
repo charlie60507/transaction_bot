@@ -4,7 +4,7 @@
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
-const { extractFunction, extractInlineScript, loadFns, PANEL } = require('./extract_panel');
+const { extractFunction, extractInlineScript, loadFns, loadPanel, PANEL } = require('./extract_panel');
 
 const SERVER = path.resolve(__dirname, '..', 'sidebar', '程式碼.js');
 const BOT = path.resolve(__dirname, '..', 'sidebar', 'cards_transaction_bot.js');
@@ -26,12 +26,8 @@ function run() {
   const sigSrc = extractFunction(extractInlineScript(html), 'txnsSignature');
   assert.ok(!/'tag'/.test(sigSrc), "'tag' is not among txnsSignature's fields");
 
-  const renderSrc = extractFunction(extractInlineScript(html), 'render');
-  const tabs = [];
-  const re = /tb\('([a-z]+)'/g;
-  let m;
-  while ((m = re.exec(renderSrc))) tabs.push(m[1]);
-  assert.deepStrictEqual(tabs, ['analysis', 'trend', 'inbox'], 'the dashboard tabs are exactly 分析 / 趨勢 / 待記帳');
+  const pages = Array.from(loadPanel().PAGES, function (p) { return p[0]; });
+  assert.deepStrictEqual(pages, ['home', 'analysis', 'trend', 'search'], 'the pages are exactly 首頁 / 總覽 / 趨勢 / 搜尋');
 
   const server = fs.readFileSync(SERVER, 'utf8');
   const bot = fs.readFileSync(BOT, 'utf8');

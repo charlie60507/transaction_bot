@@ -68,9 +68,71 @@ function doGet(e) {
   const t = HtmlService.createTemplateFromFile('ToolPanel');
   t.now = nowYMD_();
   t.sheetUrl = 'https://docs.google.com/spreadsheets/d/' + CFG.SPREADSHEET_ID + '/edit';
+  t.homeSnapshot = readHomeSnapshot_();
   return t.evaluate()
     .setTitle('交易工具')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+
+// ---------- the kept home result (#117) ----------
+// 首頁 draws the figures and pending rows of the last complete load while getDashboardData is still
+// running. The page builds that result (it owns the estimate and baseline rules) and hands it over as
+// JSON; it is kept in Script Properties, which need no extra scope and do not expire. A property
+// value holds 9 KB, so the text is base64-encoded and split into parts under one key prefix, each
+// stamped `<generation>|<parts>|<index>|`. Script Properties also hold GEMINI_API_KEY, HEADER and
+// SORT_ORDER: only keys with this prefix are ever written or deleted here.
+// The content is the owner's private data. Nothing in this section may log it, errors included.
+const HOME_SNAP_PREFIX = 'homeSnap:';
+const HOME_SNAP_VERSION = 1;
+const HOME_SNAP_PART = 8000;
+const HOME_SNAP_MAX_PARTS = 12;
+
+/** Keep `json` as the last home result: `{ ok }`. A result that does not fit deletes the one kept
+ *  before, so the page opens without it rather than with an outdated one. Takes no script lock: two
+ *  overlapping saves leave mixed generations, which read as no kept result. */
+function saveHomeSnapshot(json) {
+  json = String(json == null ? '' : json);
+  let version = null;
+  try { version = JSON.parse(json).v; } catch (e) { version = null; }
+  if (version !== HOME_SNAP_VERSION) return { ok: false, reason: 'format' };
+  const props = PropertiesService.getScriptProperties();
+  const text = Utilities.base64Encode(json, Utilities.Charset.UTF_8);
+  const count = Math.ceil(text.length / HOME_SNAP_PART);
+  const fits = count <= HOME_SNAP_MAX_PARTS;
+  if (fits) {
+    const gen = Utilities.getUuid();
+    const parts = {};
+    for (let i = 0; i < count; i++) {
+      parts[HOME_SNAP_PREFIX + i] = [gen, count, i, text.slice(i * HOME_SNAP_PART, (i + 1) * HOME_SNAP_PART)].join('|');
+    }
+    props.setProperties(parts, false);
+  }
+  // Parts left over from a longer result would make the new one unreadable.
+  props.getKeys().forEach(key => {
+    if (key.indexOf(HOME_SNAP_PREFIX) !== 0) return;
+    if (!fits || Number(key.slice(HOME_SNAP_PREFIX.length)) >= count) props.deleteProperty(key);
+  });
+  return fits ? { ok: true } : { ok: false, reason: 'size' };
+}
+
+/** The kept result as base64 text, or '' when there is none, a part is missing, or the parts are of
+ *  different saves. Never throws: a page without it opens as it did before. */
+function readHomeSnapshot_() {
+  try {
+    const all = PropertiesService.getScriptProperties().getProperties();
+    const keys = Object.keys(all).filter(key => key.indexOf(HOME_SNAP_PREFIX) === 0);
+    if (!keys.length || keys.length > HOME_SNAP_MAX_PARTS) return '';
+    let gen = null, text = '';
+    for (let i = 0; i < keys.length; i++) {
+      const m = /^([^|]+)\|(\d+)\|(\d+)\|([A-Za-z0-9+\/=]*)$/.exec(String(all[HOME_SNAP_PREFIX + i] || ''));
+      if (!m || Number(m[2]) !== keys.length || Number(m[3]) !== i || (gen !== null && m[1] !== gen)) return '';
+      gen = m[1];
+      text += m[4];
+    }
+    return text;
+  } catch (e) {
+    return '';
+  }
 }
 
 /** Current Y/M/D in the configured timezone, for injecting into the page. */
@@ -1593,16 +1655,58 @@ function deleteTxn(messageId, held) {
       throw new Error('找不到該筆交易 (key=' + messageId + ')');
     }
     const cols = sh.getLastColumn();
-    const row = sh.getRange(loc.rowNum, 1, 1, cols).getValues()[0];
     const destSheet = getOrCreateDeleted_(ss, sh);
     const dest = Math.max(destSheet.getLastRow() + 1, 2);
-    destSheet.getRange(dest, 1, 1, cols).setValues([row]);
+    // copyTo, not getValues/setValues: a written value is parsed again, so a last-four of `0123` or
+    // a merchant such as `7-11` would change type on the way and come back changed from 復原.
+    sh.getRange(loc.rowNum, 1, 1, cols).copyTo(destSheet.getRange(dest, 1, 1, cols));
     sh.deleteRow(loc.rowNum);
     if (!held) return { ok: true };
     SpreadsheetApp.flush();
     return 'deleted';
   } finally {
     if (lock) lock.releaseLock();
+  }
+}
+
+/**
+ * Undo of deleteTxn (#117): move the row with this `交易 ID` back from Deleted to its date position in
+ * Transactions. `{ ok: true }` also when it is already back, so a retry or a second press is safe.
+ *
+ * The row is written to Transactions and flushed BEFORE it leaves Deleted. A crash in between leaves
+ * it in both sheets, never in neither, and the import's dedup index (Transactions + Deleted) contains
+ * it at every step; the next call then only finishes the move.
+ */
+function restoreTxn(messageId) {
+  const key = asTxnKey_(messageId);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15 * 1000);
+  try {
+    const ss = getSpreadsheet_();
+    const sh = ss.getSheetByName(CFG.DATA_SHEET);
+    if (!sh) throw new Error('找不到 Transactions 工作表');
+    const del = ss.getSheetByName(CFG.DELETED_SHEET);
+    if (!sheetHasRowId_(sh, key)) {
+      const from = del && getRowIdColIndex_(del) !== -1 ? locateRowById_(del, key).rowNum : -1;
+      if (from === -1) throw new Error('找不到該筆交易 (key=' + key + ')');
+      if (getRowIdColIndex_(del) !== getRowIdColIndex_(sh)) throw new Error('Deleted 與 Transactions 的欄位不一致');
+      const cols = sh.getLastColumn();
+      const source = del.getRange(from, 1, 1, cols);
+      const dt = new Date(cellDateTime_(source.getValues()[0][CFG.IDX_DATE]));
+      const pos = isNaN(dt.getTime()) ? { row: lastDataRow_(sh) + 1, appending: true } : insertPositionForDate_(sh, dt);
+      if (!pos.appending) sh.insertRowBefore(pos.row);
+      source.copyTo(sh.getRange(pos.row, 1, 1, cols));
+      // copyTo carries the formats and the checkbox; a row deleted before copyTo was used there has none.
+      sh.getRange(pos.row, CFG.IDX_POSTED + 1)
+        .setDataValidation(SpreadsheetApp.newDataValidation().requireCheckbox().build());
+      SpreadsheetApp.flush();
+    }
+    // Every copy goes: an interrupted delete that was retried can have left more than one.
+    for (let n = del && getRowIdColIndex_(del) !== -1 ? locateRowById_(del, key).rowNum : -1; n !== -1;
+      n = locateRowById_(del, key).rowNum) del.deleteRow(n);
+    return { ok: true };
+  } finally {
+    lock.releaseLock();
   }
 }
 

@@ -1,19 +1,19 @@
 'use strict';
 /*
- * Confirming a delete answers at once: the modal closes and every rendered copy of the row shows
- * an inert deleting state until deleteTxn settles, including while the delete waits behind a
- * write on the same row.
+ * A delete does not ask (#117) and answers at once: every rendered copy of the row shows an inert
+ * deleting state until deleteTxn settles, including while the delete waits behind a write on the
+ * same row.
  *
- * The functions are lifted out of ToolPanel.html by extract_panel and run against a recording
- * google.script.run, so "before any server call returns" is an ordering the test controls: each
- * response lands only when the test calls its handler. render() is the real row markup
- * (editRow + categoryTxn over TXNS), captured per call, so the deleting state is asserted on
- * what would be on screen at that moment rather than on the intent map alone.
+ * The page runs against a recording google.script.run, so "before any server call returns" is an
+ * ordering the test controls: each response lands only when the test calls its handler. render() is
+ * the real row markup (the list row and the editor over TXNS), captured per call, so the deleting
+ * state is asserted on what would be on screen at that moment rather than on the intent map alone.
+ * 復原 has its own fixture (dashboard_undo).
  *
  * NOT evidence of the live look: that needs the deployed dashboard.
  */
 const assert = require('assert');
-const { loadFns } = require('./extract_panel');
+const { loadPage } = require('./extract_panel');
 
 function row(overrides) {
   return Object.assign({
@@ -55,16 +55,17 @@ function recordingRun(rec) {
   return run;
 }
 
-// Every node records its class toggles, so "the modal was closed" and "the modal was left
-// alone" are both observable.
+// Every node records its class toggles, so a dialog opening would be observable.
 function domStub() {
   const nodes = {};
   function node(id) {
     const n = { id: id, value: '', disabled: false, hidden: false, innerHTML: '', textContent: '', ops: [] };
-    n.classList = { add: function (c) { n.ops.push('+' + c); }, remove: function (c) { n.ops.push('-' + c); } };
+    n.classList = { add: function (c) { n.ops.push('+' + c); }, remove: function (c) { n.ops.push('-' + c); }, contains: function () { return false; } };
     return n;
   }
   return {
+    /** Ids of the nodes switched on so far. */
+    opened: function () { return Object.keys(nodes).filter(function (id) { return nodes[id].ops.indexOf('+on') >= 0; }); },
     activeElement: null,
     getElementById: function (id) { if (!nodes[id]) nodes[id] = node(id); return nodes[id]; },
     querySelector: function () { return null; },
@@ -72,19 +73,6 @@ function domStub() {
   };
 }
 
-const PANEL_FNS = ['txnsSignature', 'adoptTxns', 'ackTxns', 'spliceAt', 'historyComplete', 'txnById', 'nextMutation', 'isStale', 'settle',
-  'refreshTxns', 'focusKey', 'focusMatches', 'focusIndex', 'repaint', 'revertTxn', 'applyEdit',
-  'ensureTextRowKey', 'textTxn', 'textRowKey', 'resolveTextRowId', 'rawDraftKey', 'draftKey',
-  'textRowLineage', 'dropTextRowState', 'reconcileTextRowIds', 'preservePendingAddRows',
-  'beginRowWrite', 'endRowWrite', 'enqueueRowWrite', 'enqueueRowWrites', 'rowWriteBlocked', 'pumpRowWrites',
-  'finishRowWrite', 'sendRowDelete', 'sendRowPatches', 'maybeRefresh', 'resumeRowWrites', 'cancelRowWrites',
-  'textDraft', 'draftValue', 'captureDraft', 'hasActiveComposition',
-  'textWriteQueue', 'textInputMatches', 'syncTextCopies', 'nextTextRequestToken',
-  'normalizedTextValue', 'issueTextSave', 'drainTextWrite',
-  'saveTextDraft', 'trySendRowCommit', 'commitRow', 'applySplit', 'bulkPost',
-  'isRowDeleting', 'openDelModal', 'confirmDelete', 'cancelDeleteIntent', 'trySendDelete', 'closeDelModal',
-  'chargedOf', 'isSplitTxn', 'fmt', 'esc', 'splitMark', 'typeColor', 'delBtn', 'mailLink',
-  'editRow', 'splitBox', 'txnRow', 'categoryTxn'];
 
 function harness(initial) {
   const snaps = [];
@@ -92,7 +80,7 @@ function harness(initial) {
   const rec = { calls: [], deletes: [], adds: [], reads: [] };
   const doc = domStub();
   let fns = null;
-  fns = loadFns(PANEL_FNS, {
+  fns = loadPage({
     TXNS: serverCopy(initial),
     MUTATION_SEQ: 0, INFLIGHT: 0, STALE_DROPPED: false, REFRESHING: false, OLDER_FP: null,
     HISTORY: { complete: true, before: null, loadedFp: null, loading: false, failed: null },
@@ -100,15 +88,14 @@ function harness(initial) {
     TEXT_CANCEL_BLURS: {}, ROW_COMMIT_INTENTS: {}, ACTIVE_COMPOSITIONS: {}, PENDING_REPAINT: false,
     COMPOSITION_FLUSH_SCHEDULED: false, TEXT_ROW_SERIAL: 0, TEXT_REMOVED_ROW_KEYS: {},
     PENDING_ADD_ROWS: {}, ROW_ACTIVE_WRITES: {}, ROW_DELETE_INTENTS: {}, ROW_WRITE_QUEUE: { active: null, items: [] },
-    pendingDelId: null, pendingDelRowKey: null, openSplit: null, openCategoryTxn: null,
-    selOpts: function () { return ''; }, distinctCats: function () { return ['飲食']; },
+    CATEGORY_LIST: ['飲食', '交通'],
     google: { script: { run: recordingRun(rec) } },
-    // The real row markup, as every view mounts it: the shared editor plus the category summary.
+    // The real row markup, as every view mounts it: the list row, and the editor sheet.
     render: function () {
-      snaps.push(fns.TXNS.map(function (t) { return fns.editRow(t) + fns.categoryTxn(t); }).join('\n'));
+      snaps.push(fns.TXNS.map(function (t) { return fns.rowItem(t, { post: true }) + fns.editRow(t); }).join('\n'));
     },
     toast: function (msg, isErr) { toasts.push({ msg: msg, err: !!isErr }); },
-    setTimeout: function (fn) { fn(); return 1; },
+    setTimeout: function (fn, ms) { if (!ms) fn(); return 1; },
     document: doc,
     window: { pageXOffset: 0, pageYOffset: 0, scrollTo: function () {} }
   });
@@ -124,14 +111,16 @@ function harness(initial) {
     const t = fns.textTxn(id);
     return t ? fns.editRow(t) : '';
   };
-  fns.confirm = function (id) {
-    fns.openDelModal(id);
-    fns.confirmDelete();
+  fns.remove = function (id) {
+    fns.deleteTxnRow(id);
   };
   return fns;
 }
 
+/** The list row and the editor both show it. */
 function isDeletingMarkup(html, id) {
+  const rowId = id.indexOf('msg-a') === 0 ? 'uuid-a' : 'uuid-b';
+  if (html.indexOf('data-row="') >= 0 && html.indexOf('class="trow deleting" data-row="' + rowId + '" aria-busy="true"') < 0) return false;
   return html.indexOf('class="erow deleting" data-erow="' + id + '"') >= 0
     || html.indexOf('class="erow done deleting" data-erow="' + id + '"') >= 0;
 }
@@ -140,57 +129,57 @@ function run() {
   const base = [row(), other()];
   const A = base[0].id, B = base[1].id;
 
-  // ---- direct path: the modal closes and the row repaints deleting before deleteTxn returns ----
+  // ---- direct path: nothing is asked and the row repaints deleting before deleteTxn returns ----
   const direct = harness(base);
-  direct.confirm(B);
+  direct.remove(B);
   assert.strictEqual(direct.deletes.length, 1, 'the delete is sent');
-  assert.strictEqual(direct.pendingDelRowKey, null, 'confirming closes the modal at once');
-  assert.ok(direct.doc.getElementById('delOverlay').ops.slice(-1)[0] === '-on', 'the overlay is hidden on confirmation');
+  assert.ok(direct.doc.opened().every(function (id) { return id === 'undoBar'; }), 'no dialog opens; only the 復原 bar does');
   assert.ok(isDeletingMarkup(direct.last(), B), 'the row is rendered deleting before any response lands');
-  assert.ok(direct.last().indexOf('刪除中…') >= 0, '刪除中… stands where the 🗑 was');
+  assert.ok(direct.last().indexOf('刪除中…') >= 0, '刪除中… stands in for its details');
   assert.ok(!isDeletingMarkup(direct.last(), A), 'the other row is untouched');
 
-  // ---- queued path: same state from the moment of confirmation; the edit still goes first ----
+  // ---- queued path: same state from the moment it is pressed; the edit still goes first ----
   const queued = harness(base);
   const qKey = queued.textRowKey(B);
   queued.captureDraft(qKey, 'merchant', '改名後刪除');
   queued.saveTextDraft(qKey, 'merchant');
-  queued.confirm(B);
+  queued.remove(B);
   assert.strictEqual(queued.deletes.length, 0, 'the delete waits behind the merchant write');
-  assert.strictEqual(queued.pendingDelRowKey, null, 'the modal closes even though nothing was sent');
   assert.ok(isDeletingMarkup(queued.last(), B), 'a queued delete shows the same deleting state');
   queued.calls[0].success({ ok: true });
   assert.strictEqual(queued.deletes.length, 1, 'the delete is sent after the edit lands');
   assert.strictEqual(queued.deletes[0].arg.id, 'uuid-b');
   assert.ok(isDeletingMarkup(queued.last(), B), 'the edit acknowledgement repaint keeps the deleting state');
 
-  // ---- every control of a deleting row is inert, in the editor and the category summary ----
+  // ---- every control of a deleting row is inert, in the editor and in the list ----
   const inert = harness(base);
   const iKey = inert.textRowKey(B);
   inert.openSplit = iKey;
   const normal = inert.rowHtml(B);
   assert.ok(normal.indexOf(' disabled') < 0, 'a normal row renders nothing disabled');
-  assert.ok(normal.indexOf('data-del=') >= 0 && normal.indexOf('data-amt=') >= 0, 'and keeps its 🗑 and split controls');
+  assert.ok(normal.indexOf('data-del=') >= 0 && normal.indexOf('data-amt=') >= 0, 'and keeps its 刪除 and split controls');
   inert.ROW_DELETE_INTENTS[iKey] = { sent: true };
   const html = inert.rowHtml(B);
-  [/<input class="merin"[^>]* disabled>/, /<input class="amtcor[^>]* disabled>/,
-    /<button type="button" class="catchip" data-catpick="[^"]*"[^>]* disabled>/, /<select data-ef="type"[^>]* disabled>/,
-    /<button class="erec"[^>]* disabled>/, /<input class="sin[^>]* disabled>/,
+  [/<input class="merin"[^>]* disabled>/, /<input class="num" type="text"[^>]* data-ef="amount"[^>]* disabled>/,
+    /<button type="button" data-cat-edit="飲食"[^>]* disabled>/, /<button type="button" data-etype="收入"[^>]* disabled>/,
+    /<button type="button" class="edone"[^>]* disabled>/, /<input class="sin[^>]* disabled>/,
     /<button type="button" class="sbtn ok"[^>]* disabled>/].forEach(function (re) {
     assert.ok(re.test(html), 'deleting row renders disabled: ' + re);
   });
-  assert.ok(html.indexOf('data-del=') < 0, 'the 🗑 button is gone');
-  assert.ok(html.indexOf('data-amt=') < 0, 'the split amount is plain text, not a button');
+  assert.ok(html.indexOf('data-del=') < 0, 'the 刪除 button is gone');
+  assert.ok(html.indexOf('data-amt=') < 0, 'and so is the split button');
   assert.ok(html.indexOf('<span class="txdeleting" role="status">刪除中…</span>') >= 0, 'the 刪除中… label replaces it');
   assert.ok(html.indexOf('aria-busy="true"') >= 0, 'the row announces itself busy');
   const t = inert.textTxn(B);
-  assert.ok(inert.categoryTxn(t).indexOf('class="txn-toggle deleting"') >= 0, 'the category summary shows the state too');
+  const listed = inert.rowItem(t, { post: true });
+  assert.ok(/<button type="button" class="tmain"[^>]* disabled>/.test(listed), 'the list row does not open its editor');
+  assert.ok(listed.indexOf('data-erec') < 0, 'and offers no ✓');
   t.posted = true;
   assert.ok(isDeletingMarkup(inert.editRow(t), B), 'a recorded row being deleted is marked deleting as well');
 
   // ---- repaints and list adoptions keep the state; it is derived, not stored on the row ----
   const adopt = harness(base);
-  adopt.confirm(B);
+  adopt.remove(B);
   const sameList = serverCopy(base); sameList[0].cat = '交通';
   adopt.adoptTxns(sameList); adopt.repaint();
   assert.notStrictEqual(adopt.textTxn(B), null);
@@ -198,13 +187,13 @@ function run() {
 
   // ---- success: the row leaves at once and never comes back, even with a tick queued behind it ----
   const ok = harness(base);
-  ok.confirm(B);
+  ok.remove(B);
   ok.applyEdit(A, 'posted', true);                        // waits behind the delete (a barrier)
   assert.strictEqual(ok.calls.length, 0, 'the tick waits behind the delete');
   ok.deletes[0].success({ ok: true });
   assert.strictEqual(ok.txnById(B), null, 'the delete response removes the row locally');
   assert.ok(ok.last().indexOf('data-erow="' + B + '"') < 0, 'the deleted row is not on screen');
-  assert.ok(ok.toasts.some(function (t) { return t.msg === '已刪除'; }), 'the delete is confirmed');
+  assert.deepStrictEqual(ok.toasts, [], 'no toast: the 復原 bar already said it');
   assert.strictEqual(ok.calls.length, 1, 'the tick goes out after the delete');
   ok.calls[0].success({ ok: true });
   assert.strictEqual(ok.reads.length, 1, 'one read after the drain');
@@ -213,38 +202,35 @@ function run() {
   assert.strictEqual(ok.txnById(B), null, 'and the read does not resurrect it');
   assert.strictEqual(ok.txnById(A).posted, true, 'and keeps the tick');
 
-  // ---- failure: the row returns to normal and editable; nothing re-arms the closed modal ----
+  // ---- failure: the row returns to normal and editable, and its 復原 goes ----
   const fail = harness(base);
-  fail.confirm(B);
+  fail.remove(B);
   fail.deletes[0].failure(new Error('找不到該筆交易'));
   assert.strictEqual(fail.ROW_DELETE_INTENTS[fail.textRowKey(B)], undefined, 'the deleting state is cleared');
   assert.ok(fail.txnById(B), 'the row is still listed');
   assert.ok(!isDeletingMarkup(fail.last(), B), 'it repaints normal');
   assert.ok(fail.rowHtml(B).indexOf('data-del=') >= 0 && fail.rowHtml(B).indexOf(' disabled') < 0, 'and editable');
   assert.deepStrictEqual(fail.toasts.slice(-1)[0], { msg: '刪除失敗:找不到該筆交易', err: true });
-  assert.strictEqual(fail.pendingDelRowKey, null, 'the modal is not re-armed');
-  assert.strictEqual(fail.doc.getElementById('delOverlay').ops.indexOf('+on'), 0, 'and not reopened');
-  assert.strictEqual(fail.doc.getElementById('delOverlay').ops.lastIndexOf('+on'), 0);
+  assert.strictEqual(fail.UNDO, null, 'there is nothing left to take back');
 
-  // ---- a write failure cancels the queued delete and leaves an unrelated open modal alone ----
+  // ---- a write failure cancels the queued delete and leaves a later action's 復原 alone ----
   const cancel = harness(base);
   cancel.applyEdit(B, 'amount', 999);
-  cancel.confirm(B);
+  cancel.remove(B);
   assert.strictEqual(cancel.deletes.length, 0);
-  cancel.openDelModal(A);                                 // the owner moves on to another row
-  const opsBefore = cancel.doc.getElementById('delOverlay').ops.length;
+  cancel.commitRow(A, true);                              // the owner moves on to another row
+  const bar = cancel.UNDO;
   cancel.calls[0].failure(new Error('寫入失敗'));
   assert.strictEqual(cancel.ROW_DELETE_INTENTS[cancel.textRowKey(B)], undefined, 'the queued delete is cancelled');
   assert.strictEqual(cancel.deletes.length, 0, 'and never sent');
   assert.ok(!isDeletingMarkup(cancel.last(), B), 'the row returns to normal');
-  assert.strictEqual(cancel.pendingDelRowKey, cancel.textRowKey(A), 'the other row\'s modal is still armed');
-  assert.strictEqual(cancel.doc.getElementById('delOverlay').ops.length, opsBefore, 'and still open');
+  assert.ok(bar && cancel.UNDO === bar, 'the other row\'s 復原 is still offered');
 
-  // ---- two deletes confirmed at once: the second is not dropped ----
+  // ---- two deletes in a row: the second is not dropped ----
   // Both join the page-wide write queue: the second is sent once the first is acknowledged.
   const two = harness(base);
-  two.confirm(B);
-  two.confirm(A);
+  two.remove(B);
+  two.remove(A);
   assert.strictEqual(two.deletes.length, 1, 'the first delete is sent; the second waits behind it');
   assert.ok(isDeletingMarkup(two.last(), A) && isDeletingMarkup(two.last(), B), 'both rows show the deleting state');
   two.deletes[0].success({ ok: true });
@@ -257,7 +243,7 @@ function run() {
   // ---- 整天記帳 leaves a deleting row out before its optimistic tick ----
   const bulk = harness(base);
   bulk.applyEdit(B, 'cat', '交通');
-  bulk.confirm(B);                                        // queued behind the category write
+  bulk.remove(B);                                        // queued behind the category write
   const callsBefore = bulk.calls.length;
   bulk.bulkPost([A, B]);
   assert.strictEqual(bulk.textTxn(B).posted, false, 'the deleting row is not ticked optimistically');

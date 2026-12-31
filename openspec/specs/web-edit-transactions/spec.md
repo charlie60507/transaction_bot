@@ -4,27 +4,34 @@ Correcting a transaction from the dashboard: which fields can change, what each 
 
 ## Requirements
 
-### Requirement: One editor on every editable surface
 
-The day view, category and project lists, 待記帳 and search results SHALL use the same editor for merchant, category, type, posted state and deletion. An amount field MUST be offered for 支出 and 轉帳 only.
+
+### Requirement: One editor from every list
+
+A row in 待記帳, a day, a category, 最近記過的 or 搜尋 SHALL open the same editor for merchant, amount, category, type, split and deletion. An amount field MUST be offered for 支出 and 轉帳 only. Its main button is 完成並記帳 on a pending row and 完成 on a posted one, which also offers 放回待記帳.
 
 #### Scenario: Same controls everywhere
 
-- **WHEN** the owner opens one row in 待記帳 and later in search
+- **WHEN** the owner opens one row in 待記帳 and later in 搜尋
 - **THEN** both offer the same controls and values
 
 #### Scenario: Income row
 
 - **WHEN** a 收入 row is opened
-- **THEN** it has no amount field
+- **THEN** its amount is shown and has no field
+
+#### Scenario: Posted row
+
+- **WHEN** a posted row is opened
+- **THEN** its main button closes the editor and writes nothing
 
 ### Requirement: Field to column mapping
 
-An edit SHALL write merchant to F, category to K, type to J and posted to A, and MUST leave the automatic category in G untouched. The type MUST be 支出, 收入 or 轉帳. Choosing 未分類 blanks K. Every field of a patch MUST be valid before any cell is written.
+An edit SHALL write merchant to F, category to K, type to J and posted to A, and MUST leave the automatic category in G untouched. The type MUST be 支出, 收入 or 轉帳. Clearing the category blanks K. Every field of a patch MUST be valid before any cell is written.
 
 #### Scenario: Clear a category
 
-- **WHEN** the owner picks 未分類
+- **WHEN** the owner taps the current category again
 - **THEN** K becomes blank and the row shows 未分類
 
 #### Scenario: One invalid field
@@ -46,22 +53,27 @@ A corrected amount SHALL be greater than zero. It MUST write E, except on a spli
 - **WHEN** a charge of 7,000 split to 2,000 is corrected to 2,500
 - **THEN** 我的消費 becomes 2,500 and E stays 7,000
 
-### Requirement: Category picker
+### Requirement: Category grid
 
-The category control SHALL open a picker with an icon for each category: 未分類 first, then the configured order, then categories seen only on transactions. Closing it without a choice MUST change nothing.
+The editor and the add form SHALL offer the categories as a grid with icons in the configured order, the first nine and 更多 when there are more than ten. The current one MUST be in sight. In the editor a tap saves at once, and tapping the current one clears it.
 
-#### Scenario: Dismiss the picker
+#### Scenario: Category further down
 
-- **WHEN** the owner presses Escape in the picker
-- **THEN** it closes, nothing is written and the surface behind it stays open
+- **WHEN** a row's category is the twelfth of the list
+- **THEN** it is shown in the ninth place, marked as current
+
+#### Scenario: Change it
+
+- **WHEN** the owner taps 交通
+- **THEN** the row becomes 交通 at once
 
 ### Requirement: Merchant drafts survive repaints
 
-Unsaved merchant text SHALL be kept through any repaint and saved on Enter or when the field loses focus. Input-method composition MUST NOT trigger a save, and Escape abandons the draft. Posting a row MUST send its unsaved merchant text in the same write.
+Unsaved merchant text SHALL be kept through any repaint and saved on Enter or when the field loses focus. Input-method composition MUST NOT trigger a save, and Escape abandons the draft. Posting a row MUST send its unsaved merchant text and amount in the same write.
 
 #### Scenario: Post straight after typing
 
-- **WHEN** the owner edits a merchant and presses ✓ 記帳 without leaving the field
+- **WHEN** the owner edits a merchant and presses 完成並記帳 without leaving the field
 - **THEN** the new name and the tick are saved together
 
 ### Requirement: Optimistic with honest failure
@@ -75,7 +87,7 @@ An edit SHALL show at once. If its write fails, the field MUST return to its ear
 
 ### Requirement: Writes leave in order
 
-All row writes and deletes SHALL pass through one page-wide queue with one call in flight. Consecutive edits waiting together MUST go as one `updateTxns` call, and a delete goes alone. Edits to a row still being added wait for it.
+All row writes, deletes and restores SHALL pass through one page-wide queue with one call in flight. Consecutive edits waiting together MUST go as one `updateTxns` call, and a delete or a restore goes alone. Edits to a row still being added wait for it.
 
 #### Scenario: Rapid ticks
 

@@ -56,6 +56,12 @@ class Range {
     return this;
   }
   setValue(v) { return this.setValues([[v]]); }
+  copyTo(target) {
+    this.getValues().forEach((line, r) => {
+      const row = target.sheet.ensureRow(target.row - 1 + r);
+      line.forEach((v, c) => { row[target.col - 1 + c] = v; });
+    });
+  }
   setNumberFormat(fmt) { this.sheet.log.push(['format', this.row, this.col, fmt]); return this; }
   setDataValidation() { this.sheet.log.push(['checkbox', this.row, this.col]); return this; }
 }

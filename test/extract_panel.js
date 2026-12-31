@@ -79,4 +79,69 @@ function loadFns(names, extras) {
   return sandbox;
 }
 
-module.exports = { extractInlineScript, extractFunction, loadFns, PANEL };
+/**
+ * The WHOLE inline script of ToolPanel.html, run against a stub document. Every id answers with a node
+ * that remembers its innerHTML, classes, attributes and handlers, so rendered markup is read from
+ * p.nodes[id].innerHTML. Nothing runs by itself: google.script.run calls are recorded in p.calls (each
+ * with its success / failure handlers) and timers in p.timers; the test answers and fires them.
+ *
+ * opts: now ({ year, month, day }), snapshot (the text doGet injects; default none), wide (desktop
+ * width), fakes (selector -> elements that #app.querySelectorAll answers, for attach()).
+ */
+function loadPanel(opts) {
+  opts = opts || {};
+  const now = opts.now || { year: 2026, month: 11, day: 15 };
+  const script = extractInlineScript(fs.readFileSync(PANEL, 'utf8'))
+    .replace('<?= now.year ?>', String(now.year)).replace('<?= now.month ?>', String(now.month))
+    .replace('<?= now.day ?>', String(now.day)).replace('<?= sheetUrl ?>', 'https://example.invalid/sheet')
+    .replace('<?= homeSnapshot ?>', opts.snapshot || '');
+  const fakes = opts.fakes || {}, calls = [], timers = [], logs = [];
+  function node(id) {
+    const classes = new Set(), attrs = {};
+    return {
+      id, innerHTML: '', value: '', textContent: '', disabled: false, hidden: false, style: {}, classes, attrs,
+      classList: { add: c => classes.add(c), remove: c => classes.delete(c), contains: c => classes.has(c) },
+      setAttribute: (k, v) => { attrs[k] = String(v); }, getAttribute: k => (k in attrs ? attrs[k] : null),
+      querySelectorAll: sel => fakes[sel] || [], querySelector: () => null, focus() {}, select() {}, appendChild() {}
+    };
+  }
+  const nodes = new Proxy({}, { get: (all, id) => all[id] || (all[id] = node(id)) });
+  const document = {
+    activeElement: null, body: node('body'), querySelectorAll: () => [], querySelector: () => null, addEventListener() {},
+    getElementById: id => nodes[id]
+  };
+  let pending = {};
+  const run = new Proxy({}, { get(_, name) {
+    if (name === 'withSuccessHandler') return f => { pending.success = f; return run; };
+    if (name === 'withFailureHandler') return f => { pending.failure = f; return run; };
+    return (...args) => { calls.push(Object.assign({ fn: name, args }, pending)); pending = {}; };
+  } });
+  const log = (...args) => { logs.push(args.map(String).join(' ')); };
+  const sandbox = {
+    console: { log, warn: log, error: log, info: log }, document, atob: s => Buffer.from(s, 'base64').toString('latin1'), TextDecoder, Uint8Array,
+    window: { pageXOffset: 0, pageYOffset: 0, scrollTo() {}, matchMedia: () => ({ matches: !!opts.wide }) },
+    google: { script: { run } },
+    setTimeout: (fn, ms) => { timers.push({ fn, ms, live: true }); return timers.length; },
+    clearTimeout: id => { if (timers[id - 1]) timers[id - 1].live = false; }
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(script, sandbox);
+  return Object.assign(sandbox, { calls, nodes, fakes, timers, logs,
+    /** The recorded calls to one server function, and the newest of them. */
+    sent: fn => calls.filter(c => c.fn === fn),
+    last: fn => calls.filter(c => c.fn === fn).pop(),
+    /** Fire every live timer of `ms` milliseconds once. */
+    fire(ms) { timers.filter(t => t.live && t.ms === ms).forEach(t => { t.live = false; t.fn(); }); } });
+}
+
+/** The whole page after a complete first load, with `over` (state, stubs) put on top of it. For the
+ *  write-path fixtures, which replace render(), toast(), google and the document with their own. */
+function loadPage(over) {
+  const p = loadPanel();
+  p.FIRST_LOAD.state = 'done';
+  p.REFRESHING = false;
+  p.HISTORY = { complete: true, before: null, loadedFp: null, loading: false, failed: null };
+  return Object.assign(p, over || {});
+}
+
+module.exports = { extractInlineScript, extractFunction, loadFns, loadPanel, loadPage, PANEL };

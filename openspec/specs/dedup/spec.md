@@ -4,6 +4,8 @@ Keeping the overlapping seven-day import from writing the same transaction twice
 
 ## Requirements
 
+
+
 ### Requirement: Strict and loose keys
 
 The import SHALL skip a candidate whose strict key (account, message id, time to the second, last four, amount) or loose key (account, time to the minute, amount) is already known. Keys MUST also cover rows added earlier in the same run.
@@ -29,7 +31,7 @@ A transfer whose message id is already recorded SHALL be skipped. This check MUS
 
 ### Requirement: Deleted rows are remembered
 
-Known keys and message ids SHALL come from both `Transactions` and `Deleted`. A missing `Deleted` sheet MUST be treated as empty, not as an error.
+Known keys and message ids SHALL come from both `Transactions` and `Deleted`. A missing `Deleted` sheet MUST be treated as empty, not as an error. A row on its way back from `Deleted` is in at least one of them at every step.
 
 #### Scenario: Deleted charge in the window
 

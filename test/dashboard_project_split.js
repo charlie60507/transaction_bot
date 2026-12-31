@@ -16,10 +16,8 @@
  *      2025-10 with an even-count median averaging the middle pair; the running month is never in the
  *      window; toggling a category to daily moves its amounts into daily and the baseline; the
  *      estimate uses only daily rows and daily-category subscriptions.
- *   5. Rendering: month scope shows the chip and deltas, year / all show neither; the current month
- *      shows the 預估 chip and no ≈ / ▲ / ▼ per-category delta (#94 adds 已超出 and keeps 新, which
- *      dashboard_running_month_norms covers); the heat day header has the add button and no
- *      cell carries .hadd; a category edit to a project category re-groups the row after the save.
+ *   5. Rendering: a month shows its comparison and the category marks, a year shows shares and the
+ *      average per complete month instead; a category edit to a project re-groups the row after the save.
  *   6. History (#58): with a partial load starting 2025-10, the 旅遊 running total shows the wait
  *      text while the 2026-09 baseline is shown.
  *
@@ -346,12 +344,12 @@ function booted(opts) {
 }
 const scope = s => ({ month: { level: 'month', year: +s.split('-')[0], month: +s.split('-')[1] } }).month;
 function renderedDashboard(p) {
-  return p.nodes['dashboard-controls'].innerHTML + p.nodes['dashboard-content'].innerHTML;
+  return p.nodes['dashboard-controls'].innerHTML + p.nodes['dashboard-content'].innerHTML + p.nodes['sheet-list'].innerHTML;
 }
 
 function view(p, state, extra) {
   Object.assign(p.state, { tab: 'analysis', q: '' }, state);
-  Object.assign(p, { openRow: null, openHeatDay: null, openProject: null }, extra || {});
+  Object.assign(p, { openList: null, openHeatDay: null, openEdit: null }, extra || {});
   p.render();
   return renderedDashboard(p);
 }
@@ -404,48 +402,43 @@ function testComputation() {
   assert.deepStrictEqual(Array.from(p.dailySubs(), x => x.name), ['DailySub'], '(4) only the daily-category subscription counts; CarLoan is a project');
   assert.strictEqual(p.dailyEstimate(oct, p.dailyOf(oct)), 6500, '(4) the estimate uses daily rows and daily subscriptions only');
 
-  const tm = p.threeMonth('2026-09', false, mt);
-  assert.strictEqual(Math.round(tm.avg), Math.round((10300 + 11300 + 20100) / 3), '(4) 3-month average ends with the selected month');
   // META without the H/I headers: every category is daily.
   const none = booted({ noSettings: true });
   assert.strictEqual(none.PROJECTS.length, 0, '(9) no projects in the payload');
   assert.strictEqual(none.dailyOf(sep).total, 20100 + 50000 + 3000 + 5000, '(9) everything counts as daily');
   const h = view(none, { scope: '2026-09' });
-  assert.ok(h.indexOf('class="panel hero"') >= 0 && h.indexOf('class="panel projects"') < 0, '(9) the page renders, with no projects card');
+  assert.ok(h.indexOf('class="card sumcard"') >= 0 && h.indexOf('class="projects"') < 0, '(9) the page renders, with no projects card');
 }
 
 // ---------------------------------------------------------------- 5. rendering
 function testRendering() {
   const p = booted();
   let h = view(p, { scope: '2026-09' });
-  assert.ok(/<span class="chip (ok|good|warn|bad)">(高於|低於|接近)常態/.test(h), '(5) a past month shows the status chip');
-  assert.ok(h.indexOf('預估') < 0, '(5) without 預估');
-  assert.ok(h.indexOf('常態（11 個月中位數）$6,000') >= 0, '(5) and its baseline legend');
-  assert.ok(/class="delta (up|down|flat|new)"/.test(h), '(5) per-category deltas on a past month');
-  assert.ok(/<i class="rc-mark" style="left:/.test(h), '(5) with the normal-month marker on the bar');
-  assert.ok(h.indexOf('刷卡 $20,000') < 0 && h.indexOf('代墊 $700 不計入') >= 0, '(5) 代墊 is shown as not counted');
-  assert.ok(h.indexOf('class="panel projects"') >= 0 && h.indexOf('2026/01 起累計 $80,000') >= 0, '(5) projects card with the running total');
-  assert.ok(h.indexOf('專案合計 <b>$58,000</b>') >= 0, '(5) 專案合計 for the month (房屋 50000 + 汽車 5000 + 旅遊 3000)');
-  assert.ok(h.indexOf('hadd') < 0, '(5) no calendar cell carries an add button');
-  h = view(p, { scope: '2026-09' }, { openHeatDay: '2026-9-5' });
-  assert.ok(h.indexOf('data-dayadd="2026-09-05">＋ 在這天新增</button>') >= 0, '(5) the day detail header has the add button');
+  assert.ok(h.indexOf('<div class="sum-n num">$20,100</div><div class="sum-c num">比平常一個月多 235%</div>') >= 0, '(5) a finished month: its total against the normal month, no estimate');
+  assert.ok(h.indexOf('已扣退款 $500 · 代墊 $700 不計入') >= 0, '(5) refunds and 代墊 are named beside it');
+  assert.ok(/<i class="rc-mark" style="left:/.test(h), '(5) the normal-month marker is on the category bar');
+  assert.ok(h.indexOf('2026/1 起累計 $80,000') >= 0, '(5) projects card with the running total');
+  assert.ok(h.indexOf('<div class="ptot"><span>日常加專案</span><b class="num">$78,100</b></div>') >= 0, '(5) daily and projects together (20100 + 58000)');
+  assert.strictEqual((h.split('class="projects"')[1].match(/class="prow"/g) || []).length, 3, '(5) one row per started project');
+  h = view(p, { scope: '2025-11' });
+  assert.ok(h.indexOf('data-cat="旅遊"') >= 0 && h.indexOf('data-cat="房屋"') < 0, '(5) a project that had not started is left out');
 
   h = view(p, { scope: 'month' });
-  assert.ok(/<span class="chip [a-z]+">預估 /.test(h), '(5) the current month\'s chip compares the estimate');
-  assert.ok(h.indexOf('預估月底 $6,500') >= 0, '(5) and the legend shows it');
-  assert.ok(!/class="delta (up|down|flat)"/.test(h.split('日常類別')[1].split('class="panel projects"')[0]), '(5) no ≈ / ▲ / ▼ per-category delta in a running month');
+  assert.ok(h.indexOf('預估月底 $6,500，') >= 0, '(5) the current month compares its estimate');
   ['year', '2025'].forEach(s => {
     const y = view(p, { scope: s });
-    assert.ok(y.indexOf('class="chip') < 0, '(5) ' + s + ': no baseline chip');
-    assert.ok(!/class="delta (up|down|flat|new)"/.test(y.split('日常類別')[1].split('class="panel projects"')[0]), '(5) ' + s + ': no per-category deltas');
-    assert.ok(y.indexOf('rc-mark') < 0 && y.indexOf('個月中位數') < 0, '(5) ' + s + ': no normal marker, no median');
-    assert.ok(/平均每月 \$[\d,]+（\d+ 個完整月）/.test(y), '(5) ' + s + ': the average per complete month instead');
+    assert.ok(/<div class="sum-c num">平均每月 \$[\d,]+<\/div>/.test(y), '(5) ' + s + ': the average per complete month');
+    assert.ok(y.indexOf('平常一個月') < 0 && y.indexOf('rc-mark') < 0 && y.indexOf('還剩') < 0 && y.indexOf('已超出') < 0, '(5) ' + s + ': no comparison with a normal month');
+    assert.ok(/占 \d+%/.test(y), '(5) ' + s + ': shares instead');
   });
+  const oct = p.homeCard();
+  view(p, { scope: '2026-03' });
+  assert.strictEqual(p.homeCard(), oct, '(5) 首頁 stays on the current month whatever the shared period is');
 
   // A daily row re-categorised to a project moves to the projects card once the server answers.
   const moved = p.TXNS.find(t => t.cat === '飲食' && t.y === 2026 && t.m === 9);
-  h = view(p, { scope: '2026-09' }, { openRow: '飲食' });
-  assert.ok(h.indexOf('data-category-txn="' + moved.id + '"') >= 0, '(5) precondition: the row is listed under 飲食');
+  h = view(p, { scope: '2026-09' }, { openList: { kind: 'cat', name: '飲食', key: '2026-09' } });
+  assert.ok(h.indexOf('data-row="' + moved.rowId + '"') >= 0, '(5) precondition: the row is listed under 飲食');
   p.applyEdit(moved.rowId, 'cat', '房屋');
   // The write (updateTxns) carries no list; the read that follows it (getRecentTxns) does.
   const c = p.calls.filter(x => x.fn === 'updateTxns').pop();
@@ -453,10 +446,9 @@ function testRendering() {
   c.success({ ok: true, results: c.args[0].map(i => ({ id: i.id, ok: true })) });
   const r = p.calls.filter(x => x.fn === 'getRecentTxns').pop();
   r.success(JSON.stringify({ ok: true, txns: after, olderFp: null }));
-  h = view(p, { scope: '2026-09' }, { openProject: '房屋' });
-  const proj = h.split('class="panel projects"')[1];
-  assert.ok(proj.indexOf('data-category-txn="' + moved.id + '"') >= 0, '(5) after the save the row is in the 房屋 project');
-  assert.ok(h.split('日常類別')[1].split('class="panel projects"')[0].indexOf('$20,000') < 0, '(5) and out of the daily categories');
+  h = view(p, { scope: '2026-09' }, { openList: { kind: 'cat', name: '房屋', key: '2026-09' } });
+  assert.ok(h.indexOf('data-row="' + moved.rowId + '"') >= 0, '(5) after the save the row is in the 房屋 project');
+  assert.ok(h.split('日常類別')[1].split('class="projects"')[0].indexOf('$20,000') < 0, '(5) and out of the daily categories');
   assert.strictEqual(p.dailyOf(scope('2026-09')).total, 100, '(5) daily drops by that row');
 }
 
@@ -465,10 +457,10 @@ function testHistory() {
   const p = booted({ partial: true });
   assert.strictEqual(p.HISTORY.complete, false, '(6) precondition: partial load from 2025-10');
   const h = view(p, { scope: '2026-09' });
-  assert.ok(h.indexOf('2025/09 起累計 ' + WAIT) >= 0, '(6) 旅遊 started before the loaded months: its running total waits');
-  assert.ok(h.indexOf('2026/01 起累計 $80,000') >= 0, '(6) 房屋 started inside them: shown');
-  assert.ok(h.indexOf('常態（11 個月中位數）$6,000') >= 0, '(6) the 2026-09 baseline needs only loaded months and is shown');
-  assert.ok(view(p, { scope: '2025' }).indexOf('class="panel hero"') < 0, '(6) a year before the loaded months still waits');
+  assert.ok(h.indexOf('2025/9 起累計 ' + WAIT) >= 0, '(6) 旅遊 started before the loaded months: its running total waits');
+  assert.ok(h.indexOf('2026/1 起累計 $80,000') >= 0, '(6) 房屋 started inside them: shown');
+  assert.ok(h.indexOf('比平常一個月多 235%') >= 0, '(6) the 2026-09 baseline needs only loaded months and is shown');
+  assert.ok(!/\$\d/.test(view(p, { scope: '2025' })), '(6) a year before the loaded months still waits');
   // Settings (#82): 日常 → 專案 no longer waits for the whole history. The switch is usable and opens
   // the start-month picker, which leaves out the earliest-month hint and reaches back to 2020.
   const kind = p.categoryKind('飲食', 0);
@@ -510,12 +502,13 @@ function testSettingsSaves() {
   assert.deepStrictEqual(Array.from(c.args), ['飲食', '2026-03'], 'with the chosen month');
   c.success(PROJ.concat([{ name: '飲食', start: '2026-03' }]));
   assert.ok(p.isProjectCat('飲食'), 'the server\'s list is adopted');
-  assert.ok(view(p, { scope: '2026-09' }).indexOf('class="panel hero"') >= 0, 'and the page re-renders from it');
+  assert.ok(view(p, { scope: '2026-09' }).indexOf('class="card sumcard"') >= 0, 'and the page re-renders from it');
   p.saveDailyBaseline('budget', 60000);
   const b = p.calls.filter(x => x.fn === 'setDailyBaseline').pop();
   assert.deepStrictEqual(Array.from(b.args), ['budget', 60000]);
   b.success({ mode: 'budget', amount: 60000 });
-  assert.ok(view(p, { scope: '2026-09' }).indexOf('自訂預算 $60,000') >= 0, 'the budget becomes the comparison');
+  assert.ok(view(p, { scope: '2026-10' }).indexOf('比每月預算少 ') >= 0, 'the budget becomes the comparison');
+  assert.ok(p.nodes['dashboard-content'].innerHTML.indexOf('平常一天 $2,000') >= 0, 'and a normal day is a thirtieth of it');
 }
 
 module.exports = { Sheet, loadServer, metaSheet, page, booted, view, rows, PROJ, NOW, WAIT, clickOn };
