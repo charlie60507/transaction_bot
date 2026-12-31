@@ -99,7 +99,7 @@ function loadPanel(opts) {
   function node(id) {
     const classes = new Set(), attrs = {};
     return {
-      id, innerHTML: '', value: '', textContent: '', disabled: false, hidden: false, style: {}, classes, attrs,
+      id, innerHTML: '', value: '', textContent: '', disabled: false, hidden: false, style: {}, classes, attrs, scrollLeft: 0, scrollTop: 0,
       classList: { add: c => classes.add(c), remove: c => classes.delete(c), contains: c => classes.has(c) },
       setAttribute: (k, v) => { attrs[k] = String(v); }, getAttribute: k => (k in attrs ? attrs[k] : null),
       querySelectorAll: sel => fakes[sel] || [], querySelector: () => null, focus() {}, select() {}, appendChild() {}
@@ -107,7 +107,7 @@ function loadPanel(opts) {
   }
   const nodes = new Proxy({}, { get: (all, id) => all[id] || (all[id] = node(id)) });
   const document = {
-    activeElement: null, body: node('body'), querySelectorAll: () => [], querySelector: () => null, addEventListener() {},
+    activeElement: null, body: node('body'), documentElement: node('html'), querySelectorAll: () => [], querySelector: () => null, addEventListener() {},
     getElementById: id => nodes[id]
   };
   let pending = {};
@@ -119,7 +119,7 @@ function loadPanel(opts) {
   const log = (...args) => { logs.push(args.map(String).join(' ')); };
   const sandbox = {
     console: { log, warn: log, error: log, info: log }, document, atob: s => Buffer.from(s, 'base64').toString('latin1'), TextDecoder, Uint8Array,
-    window: { pageXOffset: 0, pageYOffset: 0, scrollTo() {}, matchMedia: () => ({ matches: !!opts.wide }) },
+    window: { matchMedia: () => ({ matches: !!opts.wide }) },
     google: { script: { run } },
     setTimeout: (fn, ms) => { timers.push({ fn, ms, live: true }); return timers.length; },
     clearTimeout: id => { if (timers[id - 1]) timers[id - 1].live = false; }

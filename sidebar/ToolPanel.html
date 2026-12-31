@@ -552,6 +552,26 @@
   @media (prefers-reduced-motion: reduce) {
     .monthpick, .monthpick * { animation: none !important; transition: none !important; }
   }
+
+  /* ---------- the still frame on a phone ----------
+     Google's page around this one bounces when a drag reaches it, and moves the whole app. So the
+     document neither scrolls nor pans here; .page-scroll does, and keeps its overscroll (`contain`
+     leaves the iOS bounce, `none` would not). iOS gives a box with nothing to scroll no bounce and
+     passes its drag on, so every scroll box has 1px to scroll: .page by its height, the boxes that
+     shrink to their content by an ::after just below their edge. */
+  @media (max-width: 899.98px) {
+    html, body { height: 100%; overflow: hidden; overscroll-behavior: none; touch-action: pinch-zoom; }
+    #shell { position: fixed; inset: 0; }
+    .page-scroll { position: absolute; inset: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; touch-action: auto; }
+    .page { min-height: calc(100% + 1px); }
+    /* Fixed, but inside the scroll box, where the limit on body does not reach. */
+    .ai-form { touch-action: pinch-zoom; }
+    .monthpick { overscroll-behavior: contain; }
+    .sheet-scroll, .monthpick, .search-box { position: relative; }
+    .settings-sheet .settings-body { position: relative; }
+    .sheet:not(.listing)::after, .sheet-scroll::after, .monthpick::after, .search-box::after { content: ''; position: absolute; top: 100%; left: 0; width: 1px; height: 1px; }
+    .settings-sheet .settings-body::after { content: ''; position: absolute; top: 100%; left: 0; width: 1px; height: 1px; }
+  }
 </style>
 </head>
 <body>
@@ -2108,9 +2128,8 @@
   /** Bring the newest message into view: the page on a phone, the chat card on a wide screen. */
   function showNewest(){
     if(state.tab!=='ai'||state.search||sheetOpen()||!ASK.items.length) return;
-    var box=document.getElementById('ai-scroll'), root=document.documentElement;
-    if(wideScreen()) box.scrollTop=box.scrollHeight;
-    else if(root&&window.scrollTo) window.scrollTo(0,root.scrollHeight);
+    var box=wideScreen()?document.getElementById('ai-scroll'):pageScroller();
+    if(box) box.scrollTop=box.scrollHeight;
   }
   function askChip(text){ return '<button type="button" class="ai-chip" data-ask="'+esc(text)+'">'+esc(text)+'</button>'; }
   /** The words of an item without an answer. None of them holds a figure of the ledger. */
@@ -2200,12 +2219,12 @@
     var top=box.scrollTop;
     box.innerHTML=SEARCH_HTML=html; box.scrollTop=top;
   }
-  /** The control that opened search and the window's scroll position then. The control comes from the
+  /** The control that opened search and the page's scroll position then. The control comes from the
    *  click: Safari does not focus a tapped button. */
   var SEARCH_RETURN=null;
   function openSearch(opener){
     if(state.search) return;
-    SEARCH_RETURN={ el:opener, x:window.pageXOffset||0, y:window.pageYOffset||0 };
+    SEARCH_RETURN={ el:opener, at:pagePosition() };
     state.search=true; render();
     document.getElementById('search-results').scrollTop=0;
     // In the same call as the tap, or the iPhone keyboard stays away.
@@ -2215,7 +2234,7 @@
     if(!state.search) return;
     var back=SEARCH_RETURN||{}; SEARCH_RETURN=null;
     state.search=false; searchComposing=false; render();
-    if(window.scrollTo) window.scrollTo(back.x||0,back.y||0);
+    scrollPage(back.at||{ x:0, y:0 });
     if(back.el&&back.el.focus) back.el.focus({ preventScroll:true });
   }
   function clearSearch(){
@@ -2967,8 +2986,7 @@
     // repaint() aborted before render(), inside a google.script.run success handler.
     if(key&&el){ try{ if(typeof el.selectionStart==='number') sel=[el.selectionStart,el.selectionEnd]; }catch(e){} }
     var idx=focusIndex(doc,key,el);
-    var win=(typeof window!=='undefined')?window:null;
-    var x=win?win.pageXOffset:0, y=win?win.pageYOffset:0;
+    var at=pagePosition();
     render();
     if(key&&doc){
       var all=focusMatches(doc,key);
@@ -2979,7 +2997,7 @@
         if(sel){ try{ if(typeof next.selectionStart==='number') next.setSelectionRange(sel[0],sel[1]); }catch(e4){} }
       }
     }
-    if(win&&win.scrollTo) win.scrollTo(x,y);
+    scrollPage(at);
   }
 
   /**
@@ -4281,7 +4299,19 @@
   function goCurrentMonth(){
     state.scope='month'; state.selYear=NOW.year; state.selMonth=NOW.month; state.trendWinEnd=null; state.yearPick=null; closeLists();
   }
-  function goTab(tab){ state.tab=tab; closeLists(); render(); if(window.scrollTo) window.scrollTo(0,0); }
+  /** What scrolls the page: its own box on a phone, where the frame stands still, and the document on a
+   *  wide screen. Null before the frame is mounted. */
+  function pageScroller(){
+    return (wideScreen()?document.scrollingElement||document.documentElement:document.getElementById('page-scroll'))||null;
+  }
+  function pagePosition(){ var el=pageScroller(); return { x:el&&el.scrollLeft||0, y:el&&el.scrollTop||0 }; }
+  /** Writes only a position that differs: on iOS a write can stop a scroll that is still moving. */
+  function scrollPage(at){
+    var el=pageScroller(); if(!el) return;
+    if(el.scrollLeft!==at.x) el.scrollLeft=at.x;
+    if(el.scrollTop!==at.y) el.scrollTop=at.y;
+  }
+  function goTab(tab){ state.tab=tab; closeLists(); render(); scrollPage({ x:0, y:0 }); }
   function editorOpen(){ return !!(openEdit&&textTxn(openEdit)); }
   function sheetOpen(){ return editorOpen()||!!(openHeatDay||openList)||addSheetOpen(); }
   function searchOnTop(){ return state.search&&!sheetOpen(); }
@@ -4301,7 +4331,7 @@
     var settingsIcon='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
     var tabs=PAGES.map(function(p){ return '<button type="button" data-tab="'+p[0]+'">'+svgIcon(p[2],24)+'<span>'+p[1]+'</span></button>'; });
     SHEET_HTML={}; SEARCH_HTML=''; AI_HTML={};
-    document.getElementById('app').innerHTML='<div id="shell"><div class="page">'
+    document.getElementById('app').innerHTML='<div id="shell"><div class="page-scroll" id="page-scroll"><div class="page">'
       +'<header class="top"><div><h1 id="page-title"></h1><div class="page-sync" id="page-sync" aria-live="polite"></div></div>'
       +'<div class="top-acts"><nav class="pills" aria-label="主要頁面">'+PAGES.map(function(p){ return '<button type="button" data-tab="'+p[0]+'">'+p[1]+'</button>'; }).join('')+'</nav>'
       +'<button type="button" class="iconbtn" data-search aria-label="搜尋交易" title="搜尋交易">'+svgIcon(IC_FIND,20)+'</button>'
@@ -4313,7 +4343,7 @@
       +'<div class="ai" id="ai" hidden><div id="ai-week"></div><section class="ai-chat" aria-label="問問你的帳"><div class="ai-scroll" id="ai-scroll"><div id="ai-talk" tabindex="-1"></div></div>'
       +'<form class="ai-form" id="ai-form"><div class="ai-field"><input id="ask" type="text" aria-label="問你的帳" placeholder="例如：上個月吃飯花了多少？" autocomplete="off" enterkeyhint="send">'
       +'<button type="button" id="ask-send" aria-label="送出問題">'+svgIcon(IC_SEND,20)+'</button></div></form>'
-      +'<div class="ai-live" id="ai-live" role="status" aria-live="polite"></div></section></div></div>'
+      +'<div class="ai-live" id="ai-live" role="status" aria-live="polite"></div></section></div></div></div>'
       +'<nav class="bottom" id="bottom-bar" aria-label="主要頁面">'+tabs[0]+tabs[1]+'<button type="button" class="addfab" data-add aria-label="新增交易">'+svgIcon(IC_PLUS,28)+'</button>'+tabs[2]+tabs[3]+'</nav></div>'
       +'<div class="search-page" id="search" role="dialog" aria-modal="true" aria-label="搜尋交易" hidden><div class="search-top">'
       +'<button type="button" class="iconbtn" id="search-close" aria-label="關閉搜尋">'+svgIcon(IC_PREV,24)+'</button>'

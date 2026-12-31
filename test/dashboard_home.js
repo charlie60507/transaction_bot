@@ -5,7 +5,9 @@
  * while data is loading or has failed.
  */
 const assert = require('assert');
-const { loadPanel } = require('./extract_panel');
+const fs = require('fs');
+const { loadPanel, PANEL } = require('./extract_panel');
+const { live } = require('./dashboard_search');
 
 const NOW = { year: 2026, month: 11, day: 15 };
 const PROJECTS = [{ name: '房屋', start: '2026-01' }];
@@ -269,7 +271,49 @@ function testWide() {
   assert.ok(p.nodes.addOverlay.classes.has('on'), 'another page: the sheet');
 }
 
-const CASES = { testPages, testKeeps, testHomeCard, testEditorAndAdd, testLoading, testWide };
+/** #124: the page scrolls in its own box on a phone and the bottom bar stands beside that box; a changed
+ *  tab starts at the top of whatever scrolls. */
+function testPageBox() {
+  const f = live(), $ = f.$, box = $('page-scroll');
+  assert.strictEqual(f.document.querySelectorAll('.page-scroll').length, 1, 'one box');
+  assert.ok(box.parentNode === $('shell') && f.document.querySelector('.page').parentNode === box, 'around the page, in the shell');
+  assert.ok(box.contains($('ai-form')) && box.contains($('dashboard-content')), 'the AI field is in it');
+  assert.ok($('bottom-bar').parentNode === $('shell') && !box.contains($('bottom-bar')), 'the bottom bar is beside it');
+
+  [false, true].forEach(wide => {
+    const p = open({ wide }), page = p.nodes['page-scroll'], doc = p.document.documentElement;
+    const scrolls = wide ? doc : page, still = wide ? page : doc;
+    ['analysis', 'trend', 'ai', 'home'].forEach(tab => {
+      Object.assign(scrolls, { scrollLeft: 5, scrollTop: 500 }); still.scrollTop = 77;
+      tap(p, '[data-tab]', { 'data-tab': tab });
+      assert.deepStrictEqual([scrolls.scrollLeft, scrolls.scrollTop, still.scrollTop], [0, 0, 77], tab + ', wide: ' + wide);
+    });
+  });
+}
+
+/** #124: the rules that keep the frame still, read from the phone block of the stylesheet. */
+function testPhoneBlock() {
+  const css = /<style>([\s\S]*?)<\/style>/.exec(fs.readFileSync(PANEL, 'utf8'))[1].replace(/\/\*[\s\S]*?\*\//g, '');
+  const block = /@media \(max-width: 899\.98px\) \{((?:[^{}]*\{[^{}]*\})*)\s*\}/.exec(css)[1];
+  /** All declarations the block has for one selector. */
+  const rule = sel => [...block.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(m => m[1].split(',').some(s => s.trim() === sel)).map(m => m[2]).join(' ');
+  const has = (sel, list) => list.forEach(d => assert.ok(rule(sel).includes(d + ';'), sel + ' { ' + d + ' }'));
+
+  ['html', 'body'].forEach(sel => has(sel, ['height: 100%', 'overflow: hidden', 'overscroll-behavior: none', 'touch-action: pinch-zoom']));
+  has('#shell', ['position: fixed', 'inset: 0']);
+  has('.page-scroll', ['inset: 0', 'overflow-x: hidden', 'overflow-y: auto', 'overscroll-behavior: contain', 'touch-action: auto']);
+  has('.monthpick', ['overscroll-behavior: contain']);
+  has('.ai-form', ['touch-action: pinch-zoom']);
+
+  // 1px to scroll in every scroll box: iOS bounces no box that has none, and passes the drag on.
+  has('.page', ['min-height: calc(100% + 1px)']);
+  const pixel = ["content: ''", 'position: absolute', 'top: 100%', 'height: 1px'];
+  assert.ok(/\.sheet \{ position: relative;/.test(css), 'the add and edit sheets are positioned already');
+  has('.sheet:not(.listing)::after', pixel);
+  ['.sheet-scroll', '.settings-sheet .settings-body', '.monthpick', '.search-box'].forEach(sel => { has(sel, ['position: relative']); has(sel + '::after', pixel); });
+}
+
+const CASES = { testPages, testKeeps, testHomeCard, testEditorAndAdd, testLoading, testWide, testPageBox, testPhoneBlock };
 function run() { Object.keys(CASES).forEach(n => CASES[n]()); }
 
 if (require.main === module) {

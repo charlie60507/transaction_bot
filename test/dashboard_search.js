@@ -114,7 +114,7 @@ function smallDocument(markup) {
   function node(tag) {
     const attrs = {}, style = {};
     const el = {
-      tagName: tag.toUpperCase(), attrs, style, children: [], parentNode: null, text: '', markup: '', scrollTop: 0, value: '',
+      tagName: tag.toUpperCase(), attrs, style, children: [], parentNode: null, text: '', markup: '', scrollLeft: 0, scrollTop: 0, value: '',
       get id() { return attrs.id || ''; },
       get attributes() { return Object.keys(attrs).map(name => ({ name, value: attrs[name] })); },
       getAttribute: k => (k in attrs ? attrs[k] : null),
@@ -195,7 +195,7 @@ function smallDocument(markup) {
   }
   const body = node('body');
   doc = {
-    body, activeElement: body, listeners, reachable,
+    body, documentElement: node('html'), activeElement: body, listeners, reachable,
     getElementById: id => find(body, '#' + id)[0] || null,
     querySelectorAll: sel => find(body, sel), querySelector: sel => find(body, sel)[0] || null,
     addEventListener(type, fn) { listeners.push({ type, fn }); }
@@ -221,7 +221,7 @@ function live(opts) {
     if (name === 'withFailureHandler') return f => { pending.failure = f; return run; };
     return (...args) => { calls.push(Object.assign({ fn: name, args }, pending)); pending = {}; };
   } });
-  const window = { pageXOffset: 0, pageYOffset: 0, scrollTo(x, y) { window.pageXOffset = x; window.pageYOffset = y; }, matchMedia: () => ({ matches: !!opts.wide }) };
+  const window = { matchMedia: () => ({ matches: !!opts.wide }) };
   const p = { console: { log: quiet, warn: quiet, error: quiet, info: quiet }, document, window, TextDecoder, Uint8Array,
     atob: s => Buffer.from(s, 'base64').toString('latin1'), google: { script: { run } }, clearTimeout: quiet,
     setTimeout(fn, ms) { timers.push({ fn, ms }); return timers.length; } };
@@ -229,6 +229,8 @@ function live(opts) {
   vm.runInContext(script, p);
   Object.assign(p, {
     calls, logs, $: id => document.getElementById(id), box: () => document.getElementById('search-results'),
+    /** What scrolls the page: its own box on a phone, the document on a wide screen (#124). */
+    pager: () => (opts.wide ? document.documentElement : document.getElementById('page-scroll')),
     flush() { const now = timers.filter(t => !t.ms); now.forEach(t => { timers.splice(timers.indexOf(t), 1); t.fn(); }); },
     sent: fn => calls.filter(c => c.fn === fn), last: fn => calls.filter(c => c.fn === fn).pop(),
     /** A tap. A browser that focuses the tapped button does so first; Safari leaves the focus alone. */
@@ -295,13 +297,13 @@ function answer(p, change) {
 const CASES = {
   /** AC2, AC3: every way in, from every page, and the way back. */
   openAndClose() {
-    [['home', 'month'], ['analysis', '2026-03'], ['trend', '2026-03'], ['ai', 'month']].forEach(([tab, scope]) => {
-      const p = live();
+    [false, true].forEach(wide => [['home', 'month'], ['analysis', '2026-03'], ['trend', '2026-03'], ['ai', 'month']].forEach(([tab, scope]) => {
+      const p = live({ wide });
       p.state.tab = tab; p.state.scope = scope; p.render();
       const ways = p.document.querySelectorAll('[data-search]');
       assert.deepStrictEqual(ways, [p.icon()], 'the icon in the header is the only way in');
       ways.forEach(way => [false, true].forEach(safari => {
-        p.document.activeElement = p.document.body; p.window.pageYOffset = 340;
+        p.document.activeElement = p.document.body; p.pager().scrollTop = 340;
         const page = p.$('dashboard-content').innerHTML;
         p.tap(way, safari);
         assert.ok(p.isOpen() && p.$('shell').inert && !p.$('search').inert, tab + ': search is over the page');
@@ -310,16 +312,16 @@ const CASES = {
         assert.deepStrictEqual([p.state.tab, p.state.scope], [tab, scope]);
         assert.strictEqual(p.$('dashboard-content').innerHTML, page, 'the page underneath stays');
         assert.deepStrictEqual(ways.map(w => w.getAttribute('aria-pressed')), [null], 'never the current page');
-        p.window.pageYOffset = 0;   // what the phone keyboard can do
+        p.pager().scrollTop = 0;   // what the phone keyboard can do
         p.tap(p.$('search-close'), safari);
         assert.ok(!p.isOpen() && !p.$('shell').inert);
         assert.strictEqual(p.document.body.style.overflow, '');
-        assert.strictEqual(p.window.pageYOffset, 340);
+        assert.strictEqual(p.pager().scrollTop, 340);
         same(active(p), way, 'the focus is on the control that opened it');
         assert.strictEqual(p.box().innerHTML, '', 'no hidden copy of a row is left');
         assert.deepStrictEqual([p.state.tab, p.state.scope], [tab, scope]);
       }));
-    });
+    }));
     const p = live(), q = p.$('q');
     assert.strictEqual(p.$('search').getAttribute('aria-label'), '搜尋交易');
     assert.strictEqual(p.$('search-close').getAttribute('aria-label'), '關閉搜尋');
