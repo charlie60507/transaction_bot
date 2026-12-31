@@ -44,6 +44,22 @@ To verify scheduled idempotency in a controlled test project, invoke `sendWeekly
 for the same report week and observe one push. A failed LINE HTTP response must leave the
 `weekly-cfo:last-sent-week` Script Property unchanged so that a later invocation retries.
 
+## The copy on the AI page
+
+After a successful scheduled push, `sendWeeklyCfoReport` hands the report to
+`Ledger.ledgerKeepWeeklyReport`, which keeps it in the dashboard project's Script Properties
+(`weeklyReport:*`). The AI page of the dashboard shows that copy: the period, the conclusion, the four
+figures, the observations, the subscription lines and the project total, exactly as LINE received them.
+Only the newest report is kept. `sendWeeklyCfoReportManual` keeps nothing, so it never changes the page.
+
+- **The run failed before the push.** Run `sendWeeklyCfoReport` again; it sends the card and keeps it.
+- **The push succeeded and keeping failed.** The log says `linebot: weekly report was sent but not kept`,
+  and the page shows the earlier report and says that the later one was not kept. Running
+  `sendWeeklyCfoReport` again does nothing for that week, because the week counts as sent. Either wait
+  for the next Monday, or delete the `weekly-cfo:last-sent-week` Script Property of the LINE project
+  and run `sendWeeklyCfoReport`. That keeps the report, but it also sends the LINE card a second time,
+  with figures calculated at that moment.
+
 ## Failure behavior
 
 - A missing `CHANNEL_ACCESS_TOKEN` or `OWNER_USER_ID` fails the execution before delivery.

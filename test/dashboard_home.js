@@ -57,7 +57,7 @@ function tap(p, sel, attrs) {
 /** Three pages, 首頁 first, and search, 設定, the sheet link and ＋ on every one of them. */
 function testPages() {
   const p = open();
-  assert.deepStrictEqual(Array.from(p.PAGES, x => [x[0], x[1]]), [['home', '首頁'], ['analysis', '總覽'], ['trend', '趨勢']]);
+  assert.deepStrictEqual(Array.from(p.PAGES, x => [x[0], x[1]]), [['home', '首頁'], ['analysis', '總覽'], ['trend', '趨勢'], ['ai', 'AI']]);
   assert.strictEqual(p.state.tab, 'home', 'the page opens on 首頁');
   assert.ok(html(p).includes('<h2>待記帳</h2>'), 'with 待記帳 on it');
   assert.strictEqual(p.nodes['page-title'].textContent, '11 月 15 日 週日');
@@ -71,16 +71,13 @@ function testPages() {
   assert.ok(shell.includes(p.sheetLink()) && /href="https:\/\/example\.invalid\/sheet"/.test(p.sheetLink()), 'the spreadsheet');
   assert.ok(/<nav class="bottom"[\s\S]*data-add aria-label="新增交易"/.test(shell), '＋ in the bottom bar');
   ['bottom', 'pills'].forEach(nav => assert.deepStrictEqual(
-    [...new RegExp('<nav class="' + nav + '"[\\s\\S]*?</nav>').exec(shell)[0].matchAll(/data-tab="([^"]+)"/g)].map(m => m[1]), ['home', 'analysis', 'trend'], nav));
-  ['bottom', 'pills'].forEach(nav => {
-    const slot = /<button type="button" data-search>.*?<\/button>/.exec(new RegExp('<nav class="' + nav + '"[\\s\\S]*?</nav>').exec(shell)[0]);
-    assert.ok(slot && slot[0].includes('搜尋'), nav + ': the 搜尋 slot is a way in, not a page');
-  });
+    [...new RegExp('<nav class="' + nav + '"[\\s\\S]*?</nav>').exec(shell)[0].matchAll(/data-tab="([^"]+)"/g)].map(m => m[1]), ['home', 'analysis', 'trend', 'ai'], nav));
+  ['bottom', 'pills'].forEach(nav => assert.ok(!/搜尋|data-search/.test(new RegExp('<nav class="' + nav + '"[\\s\\S]*?</nav>').exec(shell)[0]), nav + ': no 搜尋 slot'));
   const header = /<header[\s\S]*?<\/header>/.exec(shell)[0], order = ['class="pills"', 'data-search aria-label="搜尋交易"', 'sheet-link', 'data-settings', 'class="topadd" data-add'];
   order.forEach(part => assert.strictEqual(header.split(part).length, 2, 'the header has one ' + part));
   assert.deepStrictEqual(order.map(part => header.indexOf(part)).sort((a, b) => a - b), order.map(part => header.indexOf(part)), 'in this order');
   const frame = shell;
-  ['analysis', 'trend', 'home'].forEach(tab => {
+  ['analysis', 'trend', 'ai', 'home'].forEach(tab => {
     tap(p, '[data-tab]', { 'data-tab': tab });
     assert.strictEqual(p.state.tab, tab);
     assert.strictEqual(html(p, 'app'), frame, tab + ': the frame stays');

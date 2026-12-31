@@ -21,7 +21,7 @@ a { color: var(--link); }
 <body>
 <main>
 <h1>Card Dashboard privacy policy</h1>
-<p class="muted">Last updated: 2026-10-07</p>
+<p class="muted">Last updated: 2026-12-31</p>
 
 <h2>Who uses this app</h2>
 <p>Card Dashboard is a personal tool with a single user. Its owner built it, operates it and is the
@@ -43,11 +43,15 @@ are ignored and not stored. The owner's messages are used to add or undo entries
 <h2>Gemini API</h2>
 <p>To parse a free-text entry and to suggest a category for a transaction, the app sends the relevant
 text (for example a merchant name or a short message from the owner) to Google's Gemini API.</p>
+<p>For a question on the AI page, the app sends the question exactly as the owner typed it, including anything
+personal written in it, today's date, the category, project and account names, and the structured form
+of the question before it. For such a question the app does not add transactions, amounts or a merchant
+list. Gemini only returns what is being asked about, and the page works out the answer itself.</p>
 
 <h2>Sharing</h2>
 <p>No data is sold, and no data is shared with third parties. Data leaves the owner's Google account only
-in the requests that the features above require: to the Gemini API for parsing and classification, and
-to LINE to reply to the owner's own messages.</p>
+in the requests that the features above require: to the Gemini API for parsing, classification and
+the questions on the AI page, and to LINE to reply to the owner's own messages.</p>
 
 <h2>Storage and deletion</h2>
 <p>All records stay in the owner's own Google Sheet and Google account. The owner can delete them at any

@@ -69,62 +69,56 @@ function doGet(e) {
   t.now = nowYMD_();
   t.sheetUrl = 'https://docs.google.com/spreadsheets/d/' + CFG.SPREADSHEET_ID + '/edit';
   t.homeSnapshot = readHomeSnapshot_();
+  t.weeklyReport = readWeeklyReport_();
   return t.evaluate()
     .setTitle('交易工具')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 
-// ---------- the kept home result (#117) ----------
-// 首頁 draws the figures and pending rows of the last complete load while getDashboardData is still
-// running. The page builds that result (it owns the estimate and baseline rules) and hands it over as
-// JSON; it is kept in Script Properties, which need no extra scope and do not expire. A property
-// value holds 9 KB, so the text is base64-encoded and split into parts under one key prefix, each
-// stamped `<generation>|<parts>|<index>|`. Script Properties also hold GEMINI_API_KEY, HEADER and
-// SORT_ORDER: only keys with this prefix are ever written or deleted here.
+// ---------- private results kept in Script Properties ----------
+// Two results are kept: the home result (#117) and the weekly report LINE received (#120). Script
+// Properties need no extra scope and do not expire. A property value holds 9 KB (the store 500 KB),
+// so the text is base64-encoded and split into parts under one key prefix, each stamped
+// `<generation>|<parts>|<index>|`. Script Properties also hold GEMINI_API_KEY, HEADER and
+// SORT_ORDER: only keys with the given prefix are ever written or deleted here.
 // The content is the owner's private data. Nothing in this section may log it, errors included.
-const HOME_SNAP_PREFIX = 'homeSnap:';
-const HOME_SNAP_VERSION = 1;
-const HOME_SNAP_PART = 8000;
-const HOME_SNAP_MAX_PARTS = 12;
+const KEPT_PART = 8000;
 
-/** Keep `json` as the last home result: `{ ok }`. A result that does not fit deletes the one kept
- *  before, so the page opens without it rather than with an outdated one. Takes no script lock: two
- *  overlapping saves leave mixed generations, which read as no kept result. */
-function saveHomeSnapshot(json) {
-  json = String(json == null ? '' : json);
-  let version = null;
-  try { version = JSON.parse(json).v; } catch (e) { version = null; }
-  if (version !== HOME_SNAP_VERSION) return { ok: false, reason: 'format' };
-  const props = PropertiesService.getScriptProperties();
+/** Keep `json` under `prefix`; false, with nothing changed, when it needs more than `maxParts`. Takes
+ *  no script lock: two overlapping saves leave mixed generations, which read as no kept result. */
+function keepParts_(prefix, maxParts, json) {
   const text = Utilities.base64Encode(json, Utilities.Charset.UTF_8);
-  const count = Math.ceil(text.length / HOME_SNAP_PART);
-  const fits = count <= HOME_SNAP_MAX_PARTS;
-  if (fits) {
-    const gen = Utilities.getUuid();
-    const parts = {};
-    for (let i = 0; i < count; i++) {
-      parts[HOME_SNAP_PREFIX + i] = [gen, count, i, text.slice(i * HOME_SNAP_PART, (i + 1) * HOME_SNAP_PART)].join('|');
-    }
-    props.setProperties(parts, false);
+  const count = Math.ceil(text.length / KEPT_PART);
+  if (count > maxParts) return false;
+  const gen = Utilities.getUuid();
+  const parts = {};
+  for (let i = 0; i < count; i++) {
+    parts[prefix + i] = [gen, count, i, text.slice(i * KEPT_PART, (i + 1) * KEPT_PART)].join('|');
   }
+  PropertiesService.getScriptProperties().setProperties(parts, false);
   // Parts left over from a longer result would make the new one unreadable.
-  props.getKeys().forEach(key => {
-    if (key.indexOf(HOME_SNAP_PREFIX) !== 0) return;
-    if (!fits || Number(key.slice(HOME_SNAP_PREFIX.length)) >= count) props.deleteProperty(key);
-  });
-  return fits ? { ok: true } : { ok: false, reason: 'size' };
+  dropParts_(prefix, count);
+  return true;
 }
 
-/** The kept result as base64 text, or '' when there is none, a part is missing, or the parts are of
+/** Delete the parts of `prefix` from index `from` on. */
+function dropParts_(prefix, from) {
+  const props = PropertiesService.getScriptProperties();
+  props.getKeys().forEach(key => {
+    if (key.indexOf(prefix) === 0 && !(Number(key.slice(prefix.length)) < from)) props.deleteProperty(key);
+  });
+}
+
+/** The kept text as base64, or '' when there is none, a part is missing, or the parts are of
  *  different saves. Never throws: a page without it opens as it did before. */
-function readHomeSnapshot_() {
+function readParts_(prefix, maxParts) {
   try {
     const all = PropertiesService.getScriptProperties().getProperties();
-    const keys = Object.keys(all).filter(key => key.indexOf(HOME_SNAP_PREFIX) === 0);
-    if (!keys.length || keys.length > HOME_SNAP_MAX_PARTS) return '';
+    const keys = Object.keys(all).filter(key => key.indexOf(prefix) === 0);
+    if (!keys.length || keys.length > maxParts) return '';
     let gen = null, text = '';
     for (let i = 0; i < keys.length; i++) {
-      const m = /^([^|]+)\|(\d+)\|(\d+)\|([A-Za-z0-9+\/=]*)$/.exec(String(all[HOME_SNAP_PREFIX + i] || ''));
+      const m = /^([^|]+)\|(\d+)\|(\d+)\|([A-Za-z0-9+\/=]*)$/.exec(String(all[prefix + i] || ''));
       if (!m || Number(m[2]) !== keys.length || Number(m[3]) !== i || (gen !== null && m[1] !== gen)) return '';
       gen = m[1];
       text += m[4];
@@ -134,6 +128,32 @@ function readHomeSnapshot_() {
     return '';
   }
 }
+
+// The home result: 首頁 draws the figures and pending rows of the last complete load while
+// getDashboardData is still running. The page builds it (it owns the estimate and baseline rules) and
+// hands it over as JSON.
+const HOME_SNAP_PREFIX = 'homeSnap:';
+const HOME_SNAP_VERSION = 1;
+const HOME_SNAP_MAX_PARTS = 12;
+
+/** Keep `json` as the last home result: `{ ok }`. A result that does not fit deletes the one kept
+ *  before, so the page opens without it rather than with an outdated one. */
+function saveHomeSnapshot(json) {
+  json = String(json == null ? '' : json);
+  let version = null;
+  try { version = JSON.parse(json).v; } catch (e) { version = null; }
+  if (version !== HOME_SNAP_VERSION) return { ok: false, reason: 'format' };
+  if (keepParts_(HOME_SNAP_PREFIX, HOME_SNAP_MAX_PARTS, json)) return { ok: true };
+  dropParts_(HOME_SNAP_PREFIX, 0);
+  return { ok: false, reason: 'size' };
+}
+function readHomeSnapshot_() { return readParts_(HOME_SNAP_PREFIX, HOME_SNAP_MAX_PARTS); }
+
+// The weekly report: ledgerKeepWeeklyReport writes it, the AI page draws it.
+const WEEKLY_KEPT_PREFIX = 'weeklyReport:';
+const WEEKLY_KEPT_VERSION = 1;
+const WEEKLY_KEPT_MAX_PARTS = 4;
+function readWeeklyReport_() { return readParts_(WEEKLY_KEPT_PREFIX, WEEKLY_KEPT_MAX_PARTS); }
 
 /** Current Y/M/D in the configured timezone, for injecting into the page. */
 function nowYMD_() {

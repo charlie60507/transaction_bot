@@ -18,6 +18,20 @@ A Monday 08:00 Asia/Taipei trigger SHALL push one report covering the preceding 
 - **WHEN** the push returns an error
 - **THEN** the week is not marked as sent
 
+### Requirement: The sent report is kept for the page
+
+After a successful scheduled push the report SHALL be kept in the dashboard project with the texts and amounts the LINE card showed. A failed keep MUST NOT change the result of the send: the week stays sent and is not pushed again, and the earlier kept report stays. A failed push and the manual sender keep nothing.
+
+#### Scenario: Keeping fails
+
+- **WHEN** the push succeeds and the report cannot be kept
+- **THEN** the week counts as sent, one card was pushed and the page still has the report before it
+
+#### Scenario: Manual send
+
+- **WHEN** the operator runs the manual sender
+- **THEN** the kept report does not change
+
 ### Requirement: Computed facts
 
 The report SHALL show the week's daily spending net of refunds, the month to date, a month-end projection, the baseline and project spending when present, by the dashboard's definitions of consumption and project. The projection MUST be month-to-date per elapsed day and is unavailable without recorded daily spending.

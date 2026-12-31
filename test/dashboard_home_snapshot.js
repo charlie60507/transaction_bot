@@ -46,8 +46,8 @@ function store(initial) {
     nowYMD_: () => DAY
   };
   vm.createContext(box);
-  vm.runInContext((src.match(/^const HOME_SNAP_.*$/gm) || []).join('\n').replace(/const /g, 'var ') + '\n' +
-    ['saveHomeSnapshot', 'readHomeSnapshot_', 'doGet'].map(n => extractFunction(src, n)).join('\n'), box);
+  vm.runInContext((src.match(/^const (?:HOME_SNAP|KEPT|WEEKLY_KEPT)_.*$/gm) || []).join('\n').replace(/const /g, 'var ') + '\n' +
+    ['keepParts_', 'dropParts_', 'readParts_', 'saveHomeSnapshot', 'readHomeSnapshot_', 'readWeeklyReport_', 'doGet'].map(n => extractFunction(src, n)).join('\n'), box);
   return Object.assign(box, { all, logs });
 }
 function parts(box) { return Object.keys(box.all).filter(k => k.indexOf('homeSnap:') === 0); }
@@ -65,6 +65,7 @@ function testStore() {
   assert.ok(/^[A-Za-z0-9+\/=]+$/.test(s.readHomeSnapshot_()), 'what reaches the page holds no character that means anything in HTML or a script');
   s.doGet();
   assert.strictEqual(s.template.homeSnapshot, s.readHomeSnapshot_(), 'doGet hands it to the page');
+  assert.strictEqual(s.template.weeklyReport, '', 'the weekly report is a separate text, none kept here');
 
   // Several parts; then a shorter result, whose surplus parts must go.
   const long = body(8000);
