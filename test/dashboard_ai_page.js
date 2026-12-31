@@ -126,6 +126,22 @@ function report(over) {
 const pack = v => Buffer.from(typeof v === 'string' ? v : JSON.stringify(v), 'utf8').toString('base64');
 const card = p => p.$('ai-week').textContent;
 
+// ---------------------------------------------------------------- what the questions cost (#123)
+const DEC = '2026-12';
+/** Totals as the server sends them, from [month, count, cost] each; or one list of them and the current month. */
+function totals(...months) {
+  let now = DEC;
+  if (Array.isArray(months[0]) && Array.isArray(months[0][0])) [months, now] = months;
+  return { month: now, months: months.map(([m, n, cost]) => ({ m, n, cost })) };
+}
+const costly = c => open({ now: [2026, 12, 31], costs: c && pack(c) });
+const month = p => p.document.querySelector('[data-askcost]').textContent;
+const lastLine = p => p.document.querySelectorAll('.ai-b').pop().children.slice(-1)[0].textContent;
+/** Answer the question that is out, with its cost. */
+function paid(p, cost, costs) { p.last('askLedger').success({ ok: true, query: valid(p, { kind: 'total' }), today: p.todayKey(), cost, costs }); }
+/** The text of the sheet; this document puts an element's own text (the month) before its children (the title). */
+function openCosts(p) { p.tap(p.document.querySelector('[data-askcost]')); return p.document.querySelector('.sheet').textContent; }
+
 const CASES = {
   /** AC2. */
   navigation() {
@@ -526,6 +542,126 @@ const CASES = {
     // What the owner typed is text, never markup.
     assert.ok(p.$('ai-talk').innerHTML.includes('🍜'));
     const q = open(); send(q, '<img src=x onerror="a">'); assert.ok(!q.$('ai-talk').innerHTML.includes('<img'));
+  },
+
+  /** #123 AC1, AC4, AC13: the line under a reply and every wording of the month line. */
+  costTexts() {
+    const line = c => month(open({ costs: c && pack(c) }));
+    assert.strictEqual(line(totals([DEC, 18, 0.7])), '本月約 NT$0.70 · 18 題');
+    assert.strictEqual(line(totals([DEC, 1, 0.0066])), '本月不到 NT$0.01 · 1 題');
+    assert.strictEqual(line(totals([DEC, 1, 0.01])), '本月約 NT$0.01 · 1 題');
+    assert.strictEqual(line(totals()), '本月還沒有提問');
+    assert.strictEqual(line(totals(['2026-11', 9, 1])), '本月還沒有提問');
+    [null, 'x', {}, [], { month: DEC }, { month: 'x', months: [] }, { month: DEC, months: [null] }, totals([DEC, 0, 1]), totals([DEC, 1, 0]), totals([DEC, 1, '1']), totals([DEC, 2, null])]
+      .forEach(c => assert.strictEqual(line(c), '本月花費暫時讀不到', JSON.stringify(c)));
+    assert.strictEqual(month(open({ costs: '%%%' })), '本月花費暫時讀不到');
+
+    const under = cost => { const p = costly(totals()); send(p, '問'); paid(p, cost, totals([DEC, 1, cost || 1])); return lastLine(p); };
+    assert.strictEqual(under((1000 * 0.3 + 400 * 2.5) / 1e6 * 33.08), '這題約 NT$0.04');
+    assert.strictEqual(under(0.006616), '這題不到 NT$0.01');
+    assert.strictEqual(under(null), '這題的花費無法估算');
+    // Under every reply Gemini gave, after everything else in it; none without a response.
+    const p = costly(totals()), refuse = (reason, over) => { send(p, '問'); p.last('askLedger').success(Object.assign({ ok: false, reason, today: p.todayKey() }, over)); return lastLine(p); };
+    const c = { cost: 0.05, costs: totals([DEC, 1, 0.05]) };
+    ['unsupported', 'invalid'].forEach(r => assert.strictEqual(refuse(r, c), '這題約 NT$0.05', r));
+    assert.strictEqual(refuse('unsupported', Object.assign({}, c, { today: '2027-01-01' })), '這題約 NT$0.05');
+    assert.ok(newest(p).all.includes('日期已經變了'));
+    ['nokey', 'network', 'quota', 'service'].forEach(r => { refuse(r); assert.ok(!p.document.querySelectorAll('.ai-item').pop().querySelector('.ai-cost'), r); });
+    // 重試 that gets no response takes the line of the attempt before away.
+    refuse('invalid', c); p.tap(newest(p).retry); assert.ok(!newest(p).all.includes('NT$')); p.last('askLedger').failure(new Error('x'));
+    assert.ok(!newest(p).all.includes('NT$'));
+    assert.ok(p.logs.every(l => !/NT|0\.05|問/.test(l)));
+  },
+
+  /** #123 AC10: what is kept, 清除對話 and a question that is out. */
+  costTotal() {
+    const p = costly(totals([DEC, 18, 0.7])), line = '本月約 NT$0.70 · 18 題';
+    send(p, '問'); assert.strictEqual(month(p), line, 'nothing changes while it is out');
+    paid(p, 0.04, totals([DEC, 19, 0.74])); assert.strictEqual(month(p), '本月約 NT$0.74 · 19 題');
+    p.tap(p.document.querySelector('[data-askclear]'));
+    assert.strictEqual(month(p), '本月約 NT$0.74 · 19 題');
+    assert.ok(!openCosts(p).includes('這次對話')); p.closeList();
+    // Asked, and nothing could be estimated.
+    const q = costly(totals()); send(q, '問'); paid(q, null, totals());
+    assert.strictEqual(month(q), '本月花費無法估算');
+    q.tap(q.document.querySelector('[data-askclear]')); assert.strictEqual(month(q), '本月花費無法估算');
+    send(q, '問'); paid(q, 0.05, totals([DEC, 1, 0.05])); assert.strictEqual(month(q), '本月約 NT$0.05 · 1 題');
+    send(q, '問'); paid(q, 0.05, totals([['2027-01', 1, 0.05], [DEC, 1, 0.05]], '2027-01')); assert.strictEqual(month(q), '本月約 NT$0.05 · 1 題');
+    // The cost could not be kept: the server sends no totals, and the line never says that nothing was asked.
+    const w = costly(totals()); send(w, '問'); paid(w, 0.05, null);
+    assert.deepStrictEqual([month(w), lastLine(w)], ['本月花費暫時讀不到', '這題約 NT$0.05']);
+    send(w, '問'); w.last('askLedger').success({ ok: false, reason: 'quota', today: w.todayKey() }); assert.strictEqual(month(w), '本月花費暫時讀不到');
+    // Drawn at once, before the rows are here.
+    assert.strictEqual(month(open({ now: [2026, 12, 31], kept: true, costs: pack(totals([DEC, 18, 0.7])) })), line);
+  },
+
+  /** #123 AC9, AC11: replies out of order, after 清除對話, and in a new month. */
+  costOrder() {
+    const T = (n, m) => totals([[m || DEC, n, n / 10]], m || DEC), LOST = '本月花費暫時讀不到', at = (n, m) => '本月約 NT$' + (n / 10).toFixed(2) + ' · ' + n + ' 題';
+    /** Two questions out at once; their replies in the order given, and the line after each. */
+    const both = (start, replies) => {
+      const p = costly(start); send(p, '一'); const calls = [p.last('askLedger')];
+      p.tap(p.document.querySelector('[data-askclear]')); send(p, '二'); calls.push(p.last('askLedger'));
+      return replies.map(([i, costs]) => { calls[i].success({ ok: true, query: valid(p, { kind: 'total' }), today: p.todayKey(), cost: 0.1, costs }); return month(p); });
+    };
+    assert.deepStrictEqual(both(T(1), [[0, T(2)], [1, T(3)]]), [at(2), at(3)], 'a reply after 清除對話, with another question out');
+    assert.deepStrictEqual(both(T(1), [[1, T(3)], [0, T(2)]]), [at(3), at(3)], 'never lower');
+    assert.deepStrictEqual(both(T(1), [[1, T(2)], [0, T(3)]]), [at(2), at(3)], 'the higher count, whichever was asked first');
+    assert.deepStrictEqual(both(T(1), [[1, T(3)], [0, null]]), [at(3), at(3)], 'a late unreadable one replaces nothing');
+    assert.deepStrictEqual(both(T(1), [[0, null], [1, T(3)]]), [LOST, at(3)]);
+    assert.deepStrictEqual(both(T(1), [[0, T(2)], [1, null]]), [at(2), LOST]);
+    assert.deepStrictEqual(both(T(1), [[1, null], [0, T(2)]]), [LOST, LOST], 'the late totals can lack the later question');
+    assert.deepStrictEqual(both(null, [[1, null], [0, T(2)]]), [LOST, LOST]);
+    assert.deepStrictEqual(both(T(18), [[0, T(1, '2027-01')], [1, T(19)]]), [at(1), at(1)], 'the later month wins');
+    // The next question brings them back.
+    const p = costly(T(1)); send(p, '一'); paid(p, 0.1, null); assert.strictEqual(month(p), LOST);
+    send(p, '二'); paid(p, 0.1, T(3)); assert.strictEqual(month(p), at(3));
+    // Dropped from the conversation: no message and no row in the sheet.
+    const q = costly(T(1)); send(q, '還在路上'); const late = q.last('askLedger'); q.tap(q.document.querySelector('[data-askclear]'));
+    late.success({ ok: true, query: valid(q, { kind: 'total' }), today: q.todayKey(), cost: 0.1, costs: T(2) });
+    assert.ok(month(q) === at(2) && !q.document.querySelector('.ai-item') && !openCosts(q).includes('還在路上'));
+    // On its way when the connection fails: nothing changes.
+    q.closeList(); send(q, '三'); q.last('askLedger').failure(new Error('x')); assert.strictEqual(month(q), at(2));
+
+    // A page left open into the new year.
+    const y = costly(totals([DEC, 18, 0.7], ['2026-11', 27, 1.21])); send(y, '問');
+    y.last('askLedger').success({ ok: true, query: valid(y, { kind: 'total' }), today: '2027-01-01', cost: 0.04, costs: totals([['2027-01', 1, 0.04], [DEC, 18, 0.7], ['2026-11', 27, 1.21]], '2027-01') });
+    assert.strictEqual(month(y), '本月約 NT$0.04 · 1 題');
+    const sheet = openCosts(y);
+    assert.ok(sheet.startsWith('2027 年 1 月提問花費約 NT$0.041 題，平均一題 NT$0.04'), sheet);
+    assert.ok(sheet.includes('過去幾個月2026 年 12 月 · 18 題NT$0.702026 年 11 月 · 27 題NT$1.21'), sheet);
+  },
+
+  /** #123 AC7, AC14: the sheet, word for word, and the way out of it. */
+  costSheet() {
+    const NOTE = '依 Gemini 回報的用量估算，不是 Google 帳單。只算這一頁的提問，不含 LINE 記帳和自動分類。';
+    const p = costly(totals([DEC, 18, 0.7], ['2026-11', 27, 1.21], ['2026-10', 9, null], ['2025-12', 1, 0.001]));
+    send(p, '上個月<b>'); paid(p, 0.03, totals([DEC, 19, 0.73], ['2026-11', 27, 1.21], ['2026-10', 9, null], ['2025-12', 1, 0.001]));
+    send(p, '怎麼省錢'); p.last('askLedger').success({ ok: false, reason: 'invalid', today: p.todayKey(), cost: null, costs: p.COSTS.best });
+    p.tap(newest(p).retry); p.last('askLedger').success({ ok: false, reason: 'unsupported', today: p.todayKey(), cost: 0.06, costs: totals([DEC, 20, 0.79], ['2026-11', 27, 1.21], ['2026-10', 9, null], ['2025-12', 1, 0.001]) });
+    assert.strictEqual(openCosts(p), '2026 年 12 月提問花費約 NT$0.7920 題，平均一題 NT$0.04這次對話上個月<b>NT$0.03怎麼省錢無法估算怎麼省錢NT$0.06'
+      + '過去幾個月11 月 · 27 題NT$1.2110 月暫時讀不到2025 年 12 月 · 1 題不到 NT$0.01' + NOTE);
+    const box = p.document.querySelector('.sheet');
+    assert.deepStrictEqual([box.getAttribute('role'), box.getAttribute('aria-modal'), box.getAttribute('aria-label')], ['dialog', 'true', '提問花費']);
+    p.closeList();
+    // Empty sections are left out, and without a total the line stands in its place.
+    [[totals(), '本月還沒有提問'], [null, '本月花費暫時讀不到'], [totals([DEC, 3, null]), '本月花費暫時讀不到']].forEach(([c, text]) =>
+      assert.strictEqual(openCosts(costly(c)), '2026 年 12 月提問花費' + text + NOTE));
+    assert.strictEqual(openCosts(costly(totals([DEC, 3, null], ['2026-11', 27, 1.21]))), '2026 年 12 月提問花費本月花費暫時讀不到過去幾個月11 月 · 27 題NT$1.21' + NOTE);
+    assert.ok(openCosts(costly(totals([DEC, 2, 0.012]))).includes('約 NT$0.012 題，平均一題不到 NT$0.01'));
+
+    // Every way out, with and without a browser that focuses the tapped button.
+    [false, true].forEach(safari => [q => q.tap(q.document.querySelector('.sheet .xbtn')), q => q.tap(q.document.querySelector('.scrim')), q => q.key({})].forEach(shut => {
+      const q = costly(totals([DEC, 18, 0.7])); q.document.activeElement = q.document.body;
+      q.tap(q.document.querySelector('[data-askcost]'), safari);
+      assert.ok(q.$('shell').inert && q.document.activeElement === q.document.querySelector('.sheet .xbtn'), 'the focus is in the sheet');
+      shut(q);
+      assert.ok(!q.document.querySelector('.sheet .cost') && !q.$('shell').inert);
+      assert.ok(q.document.activeElement === q.document.querySelector('[data-askcost]'), 'the focus is on the month line again');
+    }));
+    // A reply that lands while it is open updates it and leaves the focus in it.
+    const q = costly(totals()); send(q, '問'); openCosts(q); paid(q, 0.04, totals([DEC, 1, 0.04]));
+    assert.ok(q.document.querySelector('.sheet').textContent.includes('這次對話問NT$0.04') && q.document.activeElement === q.document.querySelector('.sheet .xbtn'));
   },
 
   /** AC20. */

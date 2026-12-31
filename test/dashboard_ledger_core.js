@@ -303,6 +303,36 @@ function run() {
     assert.ok(logs.every(l => l.indexOf('FIXTURE_GEMINI_KEY') === -1), 'classifier: the API key never reaches a log');
   }
 
+  // ---- usage in a response (#123): only the caller that asks for it gets it, and nothing else changes
+  {
+    const usageMetadata = { promptTokenCount: 1000, candidatesTokenCount: 100, thoughtsTokenCount: 300 };
+    const texts = { parse: '{"entries":[{"date":"2026-10-05","amount":180,"merchant":"拉麵"}]}', classify: '{"全聯": "超市"}', weekly: '{"conclusion":"一句","explanations":[]}', none: 'sorry', broken: '{"a":' };
+    const answers = extra => Object.keys(texts).map(k => JSON.stringify(Object.assign({ candidates: [{ content: { parts: [{ text: texts[k] }] } }] }, extra))).concat('not json', 'null');
+    const calls = {
+      ledgerParse: s => s.ledgerParse('午餐 180', '2026-10-05', ['中信']),
+      classifyWithGemini_: s => s.classifyWithGemini_(['全聯'], ['超市']),
+      ledgerWeeklyCfoGemini_: s => s.ledgerWeeklyCfoGemini_({})
+    };
+    const outcome = (name, body) => {
+      const requests = [], s = load(book(), { fetch: (url, req) => { requests.push([url, plain(req)]); return { getResponseCode: () => 200, getContentText: () => body }; } });
+      s.weeklyCfoFactsForWording = f => f;
+      // No PropertiesService in this fixture: a caller that kept a cost would fail.
+      let out; try { out = plain(calls[name](s)); } catch (e) { out = 'threw ' + e.message; }
+      return { out, requests };
+    };
+    Object.keys(calls).forEach(name => {
+      const without = answers(), withUsage = answers({ usageMetadata, modelVersion: 'gemini-2.5-flash' });
+      without.forEach((body, i) => assert.deepStrictEqual(outcome(name, withUsage[i]), outcome(name, body), name + ' ' + i));
+    });
+    const got = (body, cb) => { const seen = [], s = load(book(), { fetch: () => ({ getResponseCode: () => 200, getContentText: () => body }) }); let out;
+      try { out = plain(s.ledgerGeminiJson_(() => 'p', a => { seen.push(a && plain(a)); if (cb) cb(); })); } catch (e) { out = e.message; } return [out, seen]; };
+    const good = answers({ usageMetadata, modelVersion: 'm' }), seen = [{ usage: usageMetadata, model: 'm' }];
+    assert.deepStrictEqual(got(good[1]), [{ '全聯': '超市' }, seen]);
+    assert.deepStrictEqual(got(good[1], () => { throw new Error('x'); }), [{ '全聯': '超市' }, seen], 'what it throws is swallowed');
+    assert.deepStrictEqual(got(good[3]), ['Gemini output has no JSON object', seen], 'told before the reply is read, once');
+    assert.deepStrictEqual(got('not json', () => { throw new Error('x'); }), ['Gemini body is not JSON', [null]]);
+  }
+
   // ---- parse: fail closed, key never logged ------------------------------
   {
     const logs = [];

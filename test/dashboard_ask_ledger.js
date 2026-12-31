@@ -40,7 +40,10 @@ function ask(reply, input, opts) {
   const box = load(Object.assign({ reply }, opts)), out = wire(box.askLedger(JSON.stringify(Object.assign({}, INPUT, input))));
   assert.strictEqual(out.today, opts && opts.now ? '2026-03-31' : '2026-11-15');
   assert.deepStrictEqual(box.logs, [], 'nothing is logged');
-  assert.deepStrictEqual(Object.keys(out).sort(), out.ok ? ['ok', 'query', 'today'] : ['ok', 'reason', 'today']);
+  // With a response there are the cost and the totals too (#123); here the store cannot be read.
+  const responded = box.requests.length && !(opts && (opts.down || opts.code));
+  assert.deepStrictEqual(Object.keys(out).sort(), (responded ? ['cost', 'costs'] : []).concat(out.ok ? ['ok', 'query', 'today'] : ['ok', 'reason', 'today']));
+  if (responded) assert.deepStrictEqual([out.cost, out.costs], [null, null], 'no usage in this reply: unknown, never 0');
   return Object.assign(out, { box });
 }
 const M = { unit: 'month', start: '2026-10-01', end: '2026-10-31' };
@@ -72,6 +75,10 @@ const CASES = {
     other.askLedger(JSON.stringify({ question: '別的', categories: ['甲'], projects: [], accounts: [], previous: null }));
     assert.deepStrictEqual(JSON.parse(other.requests[0].req.payload).contents[0].parts[0].text.split('\n').slice(0, -1), lines);
     assert.strictEqual(box.dates, 1, 'the date is read once');
+    // The whole request: nothing of the bookkeeping is in it, and the usage is not asked for (#123).
+    assert.strictEqual(url, 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent');
+    assert.deepStrictEqual(body.generationConfig, { temperature: 0, responseMimeType: 'application/json' });
+    assert.deepStrictEqual(Object.keys(req).sort(), ['contentType', 'headers', 'method', 'muteHttpExceptions', 'payload']);
   },
 
   /** Every filled cell of the table is accepted, every empty one refused (AC14). */
@@ -157,6 +164,8 @@ const CASES = {
 
   /** AC22 beside the captured console above; AC23. */
   quietAndDescribed() {
+    const policy = fs.readFileSync(path.join(ROOT, 'site', 'privacy', 'index.html'), 'utf8').replace(/\s+/g, ' ');
+    assert.ok(policy.includes('estimated cost and its month, not the question'), 'what is kept of a question (#123)');
     assert.ok(!/console\.|Logger\.|SpreadsheetApp|getSpreadsheet_|getSheet/.test(read('ask_ledger.js').replace(/\/\/.*$/gm, '')));
     const page = fs.readFileSync(path.join(ROOT, 'site', 'privacy', 'index.html'), 'utf8').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
     ['the question exactly as the owner typed it', "today's date", 'category, project and account names', 'structured form of the question before it',

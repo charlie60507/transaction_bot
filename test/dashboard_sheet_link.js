@@ -38,13 +38,14 @@ function run() {
   assert.ok(!/getSpreadsheet_\(|openById/.test(doGet), 'doGet does not open the spreadsheet');
   const doGetFn = vm.runInNewContext('(' + doGet + ')', {
     HtmlService: { createTemplateFromFile: () => tpl },
-    readHomeSnapshot_: () => 'KEPT', readWeeklyReport_: () => 'WEEK', nowYMD_: () => ({ year: 2026, month: 10, day: 3 }),
+    readHomeSnapshot_: () => 'KEPT', readWeeklyReport_: () => 'WEEK', readAskCostsText_: () => 'COSTS', nowYMD_: () => ({ year: 2026, month: 10, day: 3 }),
     CFG: { SPREADSHEET_ID: 'MOCK_SHEET_ID' }
   });
   const tpl = { evaluate: () => ({ setTitle() { return this; }, addMetaTag() { return this; } }) };
   doGetFn();
   assert.strictEqual(tpl.homeSnapshot, 'KEPT', 'the kept result is injected as it is stored');
   assert.strictEqual(tpl.weeklyReport, 'WEEK', 'and so is the kept weekly report');
+  assert.strictEqual(tpl.askCosts, 'COSTS', 'and the totals of the questions');
   assert.strictEqual(tpl.sheetUrl, href, 'the injected URL is exactly the spreadsheet\'s edit URL');
 }
 

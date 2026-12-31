@@ -8,7 +8,7 @@
 // known values goes back to the page, which calculates every figure from its own rows.
 //
 // The question and the reply are private: nothing in this file logs, and no text of the model is
-// returned. The sheet is not opened.
+// returned. The sheet is not opened. Of a question only its estimated cost is kept (#123), see the end.
 
 const ASK_MAX_QUESTION = 100;
 const ASK_MAX_NAMES = 200;
@@ -34,8 +34,22 @@ const ASK_TABLE_ = {
  * Returns { ok: true, query, today } or { ok: false, reason, today }, never throws. `today` is the
  * date the periods were worked out with; the page refuses an answer when its own date differs.
  * Reasons: question, names, previous, nokey, network, quota, service, invalid, unsupported.
+ *
+ * When Gemini responded, whatever became of the reply, there are two more fields: `cost`, the estimated
+ * NT$ of this question or null when it cannot be estimated, and `costs`, the totals of readAskCosts_
+ * or null when they could not be read. Neither can fail the answer.
  */
 function askLedger(json) {
+  const seen = { responded: false, answer: null };
+  const out = askLedgerQuery_(json, function (answer) { seen.responded = true; seen.answer = answer; });
+  if (seen.responded) {
+    out.cost = askCost_(seen.answer);
+    out.costs = askKeepAndRead_(out.cost);
+  }
+  return out;
+}
+
+function askLedgerQuery_(json, onResponse) {
   let today = null;
   const refuse = function (reason) { return { ok: false, reason: reason, today: today }; };
   try {
@@ -53,7 +67,7 @@ function askLedger(json) {
       ctx.previous = before.query;
     }
     let raw;
-    try { raw = ledgerGeminiJson_(function () { return askPrompt_(ctx); }); } catch (err) { return refuse(askReason_(err)); }
+    try { raw = ledgerGeminiJson_(function () { return askPrompt_(ctx); }, onResponse); } catch (err) { return refuse(askReason_(err)); }
     const out = askQuery_(raw, ctx, false);
     return out.ok ? { ok: true, query: out.query, today: today } : refuse(out.reason);
   } catch (err) {
@@ -200,4 +214,86 @@ function askPrompt_(ctx) {
     '「上一題」是前一個問題的查詢。現在的問題像「那這個月呢？」「都花在哪幾家？」這樣接著問時，沿用它的條件，只改有提到的部分，並拿掉新的 kind 不能用的條件；問題本身完整時不要沿用。',
     JSON.stringify({ '類別': ctx.categories, '專案': ctx.projects, '帳戶': ctx.accounts, '上一題': ctx.previous, '問題': ctx.question })
   ].join('\n');
+}
+
+// ---------- what the questions cost (#123) ----------
+// An estimate: the usage Gemini reports times a price, not Google's bill. Each question with a known
+// cost writes ONE Script Property of its own, `askCost:<yyyy-MM>:<uuid>` = NT$ unrounded, so two
+// questions at the same moment cannot overwrite each other and no lock is needed. Nothing here changes
+// or deletes a record. Only the month, a random id and the cost are kept: no text and no time.
+//
+// The store holds 500 KB for everything in it and a record takes about 75 bytes. Merge the earlier
+// months into one record each before there are some 4,000 records; a full store also stops the home
+// result and the weekly report from being kept.
+
+/** US$ per 1M text tokens, by model. Thinking is billed as output. Both models: $0.30 and $2.50, from
+ *  https://cloud.google.com/model-garden/pricing (standard, global), read 2026-12-31. */
+const ASK_PRICES_ = {
+  'gemini-2.5-flash': { input: 0.30, output: 2.50 },
+  'gemini-3.5-flash-lite': { input: 0.30, output: 2.50 }
+};
+/** NT$ for US$1: @fawazahmed0/currency-api, 2026-12-31. */
+const ASK_NTD_PER_USD = 33.08;
+const ASK_COST_PREFIX = 'askCost:';
+
+/** The estimated NT$ of one response { usage, model }, unrounded; null when the usage or the price is
+ *  not known, never 0. A model matches by its name, with or without a version suffix such as -001. */
+function askCost_(answer) {
+  const usage = answer && answer.usage, model = String((answer && answer.model) || '').replace(/-\d{3}$/, '');
+  if (!usage || !Object.prototype.hasOwnProperty.call(ASK_PRICES_, model)) return null;
+  const input = usage.promptTokenCount;
+  // Gemini leaves a count out when it is none. The candidates do not include the thoughts.
+  const output = [usage.candidatesTokenCount, usage.thoughtsTokenCount].map(function (n) { return n === undefined ? 0 : n; });
+  if (!(input > 0) || ![input].concat(output).every(function (n) { return Number.isSafeInteger(n) && n >= 0; })) return null;
+  return (input * ASK_PRICES_[model].input + (output[0] + output[1]) * ASK_PRICES_[model].output) / 1e6 * ASK_NTD_PER_USD;
+}
+
+/** The current month as 'YYYY-MM', by the server's clock. */
+function askMonth_() { return Utilities.formatDate(new Date(), CFG.TZ, 'yyyy-MM'); }
+
+/** Keep the cost of the question just answered (null: nothing to keep) and return the totals with it.
+ *  Null when they could not be read, and also when the cost could not be kept: totals known to lack
+ *  this question would be too small, or say that nothing was asked. Never throws. */
+function askKeepAndRead_(cost) {
+  try {
+    const month = askMonth_();
+    let own = null;
+    if (cost !== null) {
+      own = { key: ASK_COST_PREFIX + month + ':' + Utilities.getUuid(), value: String(cost) };
+      PropertiesService.getScriptProperties().setProperty(own.key, own.value);
+    }
+    return readAskCosts_(month, own);
+  } catch (err) {
+    return null;
+  }
+}
+
+/**
+ * The totals: { month, months: [{ m, n, cost }] }, newest first, only months with records. `n` is the
+ * number of records and `cost` their sum, or null when one of them is no positive number: a sum without
+ * it would be too small. Throws when the store cannot be read or a record names no month.
+ * `own` is the record just written, added when this read does not have it yet.
+ */
+function readAskCosts_(month, own) {
+  const all = Object.assign({}, own ? { [own.key]: own.value } : {}, PropertiesService.getScriptProperties().getProperties());
+  const months = {};
+  Object.keys(all).forEach(function (key) {
+    if (key.indexOf(ASK_COST_PREFIX) !== 0) return;
+    const m = /^(\d{4}-(?:0[1-9]|1[0-2])):./.exec(key.slice(ASK_COST_PREFIX.length));
+    if (!m) throw new Error('unknown record');
+    const value = /^\d+(\.\d+)?(e-?\d+)?$/.test(String(all[key])) ? Number(all[key]) : NaN;
+    const sum = months[m[1]] || (months[m[1]] = { m: m[1], n: 0, cost: 0 });
+    sum.n++;
+    sum.cost = sum.cost === null || !(value > 0 && isFinite(value)) ? null : sum.cost + value;
+  });
+  return { month: month, months: Object.keys(months).sort().reverse().map(function (m) { return months[m]; }) };
+}
+
+/** The totals for the page as base64 JSON, or '' when they could not be read. Never throws. */
+function readAskCostsText_() {
+  try {
+    return Utilities.base64Encode(JSON.stringify(readAskCosts_(askMonth_(), null)), Utilities.Charset.UTF_8);
+  } catch (err) {
+    return '';
+  }
 }
