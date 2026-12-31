@@ -232,22 +232,41 @@ const WRITES = {
       .forEach(([id, v]) => { p.nodes[id].value = v; });
     p.submitAdd();
   }, check: (t, all) => assert.strictEqual(all.filter(x => x.merchant === '咖啡').length, 1) },
-  'delete and take back': { run: p => { p.deleteTxnRow('s-25'); }, undo: true, check: t => assert.strictEqual(t('s-25').posted, false) }
+  'delete and take back': { run: p => { p.deleteTxnRow('s-25'); }, undo: true, check: t => assert.strictEqual(t('s-25').posted, false) },
+  'post and take back': { run: p => p.commitRow('s-25', true), undo: true, check: t => assert.strictEqual(t('s-25').posted, false) },
+  'whole day and take back': { run: p => p.bulkPost(['s-26', 's-25'], ''), undo: true, check: t => assert.ok(!t('s-25').posted && !t('s-26').posted) },
+  // Not 復原, but the same: a field changed and then changed back by hand.
+  'edit and change back': {
+    run: p => { p.applyEdit('s-26', 'cat', '交通'); p.applyEdit('s-26', 'amount', 320); p.applyEdit('s-26', 'merchant', '宵夜'); },
+    undo: p => { p.applyEdit('s-26', 'cat', '飲食'); p.applyEdit('s-26', 'amount', 300); p.applyEdit('s-26', 'merchant', '晚餐'); },
+    check: (t, all, read) => assert.deepStrictEqual(AMOUNTS(t('s-26'), read).concat(t('s-26').cat, t('s-26').merchant), AMOUNTS({ amount: 300, charged: 300, mine: null }, read).concat('飲食', '晚餐')) },
+  'split amount and change back': { run: p => p.applyEdit('s-25', 'amount', 180), undo: p => p.applyEdit('s-25', 'amount', 150),
+    check: (t, all, read) => assert.deepStrictEqual(AMOUNTS(t('s-25'), read), AMOUNTS(SPLIT, read)) },
+  'split and change back': { run: p => p.applySplit('s-25', ''), undo: p => p.applySplit('s-25', '150'),
+    check: (t, all, read) => assert.deepStrictEqual(AMOUNTS(t('s-25'), read), AMOUNTS(SPLIT, read)) },
+  'type and change back': { run: p => p.applyEdit('s-25', 'type', '轉帳'), undo: p => p.applyEdit('s-25', 'type', '支出'),
+    check: (t, all, read) => { assert.strictEqual(t('s-25').type, '支出'); if (read === 'between') assert.deepStrictEqual(AMOUNTS(t('s-25'), read), AMOUNTS(SPLIT, read)); } }
 };
+const SPLIT = { amount: 150, charged: 200, mine: 150 };
+/** An edit shows its own field at once; the amounts that hang on it follow with the next list, so they
+ *  are compared only where the list from between is put under the edit. */
+const AMOUNTS = (t, read) => (read === 'between' ? [t.amount, t.charged, t.mine] : [t.amount]);
+const takeBack = (p, w) => (w.undo === true ? p.nodes.undoBtn.onclick() : w.undo(p));
 const FIELDS = ['rowId', 'type', 'amount', 'mine', 'cat', 'merchant', 'posted'];
 const view = list => wire(list).map(t => FIELDS.map(f => String(t[f] == null ? '' : t[f])).join('|')).sort();
 
-/** first read before / after the write reached the sheet, and landing before / after its answer. */
+/** first read before / after the write reached the sheet, and landing before / after its answer. A write
+ *  that is taken back also has the read between the two: it holds a value the page no longer shows. */
 function testWrites() {
   const json = keptOf(new EditableSheet(rows()));
-  Object.keys(WRITES).forEach(name => ['stale', 'fresh'].forEach(read => ['first', 'last'].forEach(lands => {
+  Object.keys(WRITES).forEach(name => ['stale', 'fresh'].concat(WRITES[name].undo ? 'between' : []).forEach(read => ['first', 'last'].forEach(lands => {
     const label = [name, read + ' list', 'landing ' + lands].join(' / ');
     const s = open(new EditableSheet(rows()), b64(json)), p = s.p, w = WRITES[name];
-    const load = p.calls[0], early = s.run(load);                // read before anything is written
+    const load = p.calls[0]; let early = s.run(load);              // read before anything is written
     w.run(p);
     const seen = when => {
       const by = {}; p.TXNS.forEach(t => { if (!p.isRowDeleting(t)) by[t.rowId || t.id] = t; });
-      try { w.check(id => by[id], p.TXNS); } catch (e) { e.message = label + ', ' + when + ': ' + e.message; throw e; }
+      try { w.check(id => by[id], p.TXNS, read); } catch (e) { e.message = label + ', ' + when + ': ' + e.message; throw e; }
     };
     if (!w.undo) seen('at the tap');
     const pendingAfter = p.pendingTxns().filter(t => !p.isRowDeleting(t)).length;
@@ -256,17 +275,27 @@ function testWrites() {
     const answerWrites = () => {                                  // every write out, and those they release; reads stay out
       for (i = 1; i < p.calls.length; i++) { const c = p.calls[i]; if (c.done || /^get/.test(c.fn)) continue; c.done = true; c.success(wire(s.run(c))); }
     };
-    const answerLoad = () => load.success(read === 'stale' ? early : s.run(load));
-    if (lands === 'first') {
+    const answerLoad = () => load.success(read === 'fresh' ? s.run(load) : early);
+    if (read === 'between') {
+      // Lands before / after the write that takes it back has reached the sheet.
+      answerWrites();
+      early = s.run(load);
+      takeBack(p, w);
+      seen('when it was taken back');
+      if (lands === 'last') answerWrites();
+      answerLoad();
+      seen('when the list from between landed');
+      answerWrites();
+    } else if (lands === 'first') {
       // The sheet has the write (or not yet, for a stale list) but its answer is still on the way.
       if (read === 'fresh') { const c = p.calls[1], real = c.success, res = wire(s.run(c)); c.done = true; answerLoad(); real(res); }
       else answerLoad();
       if (!w.undo) seen('when the list landed first');
-      if (w.undo) p.nodes.undoBtn.onclick();
+      if (w.undo) takeBack(p, w);
       answerWrites();
     } else {
       answerWrites();
-      if (w.undo) p.nodes.undoBtn.onclick();
+      if (w.undo) takeBack(p, w);
       answerWrites();
       if (!w.undo) seen('while only the kept result is there');
       answerLoad();
@@ -280,6 +309,52 @@ function testWrites() {
     assert.deepStrictEqual(view(p.TXNS), view(s.server.getAllTxns()), label + ': the page ends as the sheet');
     assert.deepStrictEqual(p.logs, [], label);
   })));
+}
+
+/** The same for a row from before the loaded months: the history is read between the post and its 復原. */
+function testHistoryBetween() {
+  const json = keptOf(new EditableSheet(rows()));
+  const s = open(new EditableSheet(rows()), b64(json)), p = s.p;
+  p.calls[0].success(s.run(p.calls[0]));
+  const history = p.last('getTxnsBefore');
+  p.commitRow('very-old', true);
+  const post = p.last('updateTxns'); post.success(wire(s.run(post)));
+  const early = s.run(history);
+  assert.ok(JSON.parse(early).older.some(t => t.rowId === 'very-old' && t.posted), 'precondition: the history was read with the post');
+  p.nodes.undoBtn.onclick();
+  history.success(early);
+  assert.strictEqual(p.textTxn('very-old').posted, false, 'the history does not bring the post back');
+  assert.strictEqual(count(p), '4');
+  const back = p.last('updateTxns'); assert.notStrictEqual(back, post); back.success(wire(s.run(back)));
+  const read = p.last('getRecentTxns'); read.success(s.run(read));
+  assert.deepStrictEqual(view(p.TXNS), view(s.server.getAllTxns()), 'the page ends as the sheet');
+}
+
+/** 復原 fails while the list from between is on its way: the row shows what the sheet holds. */
+function testFailedTakeBack() {
+  const json = keptOf(new EditableSheet(rows()));
+  ['before', 'after'].forEach(when => {
+    const s = open(new EditableSheet(rows()), b64(json)), p = s.p, load = p.calls[0];
+    p.commitRow('s-25', true);
+    p.calls[1].success(wire(s.run(p.calls[1])));
+    const early = s.run(load);
+    p.nodes.undoBtn.onclick();
+    if (when === 'before') load.success(early);
+    p.last('updateTxns').failure(new Error('斷線'));
+    if (when === 'after') load.success(early);
+    assert.strictEqual(p.textTxn('s-25').posted, true, 'list landing ' + when + ' the failure');
+  });
+}
+
+/** A write whose answer was lost: it failed for the page, so the list decides. */
+function testLostAnswer() {
+  const json = keptOf(new EditableSheet(rows()));
+  const s = open(new EditableSheet(rows()), b64(json)), p = s.p, load = p.calls[0];
+  p.commitRow('s-25', true);
+  s.run(p.calls[1]);
+  p.calls[1].failure(new Error('斷線'));
+  load.success(s.run(load));
+  assert.strictEqual(p.textTxn('s-25').posted, true);
 }
 
 /** A write on the kept result that fails goes back, and the list agrees. */
@@ -330,7 +405,7 @@ function testCapacity() {
   assert.strictEqual(open(new EditableSheet(many), s.readHomeSnapshot_()).p.pendingTxns().length, 304);
 }
 
-const CASES = { testStore, testOpening, testLaterDays, testUnusable, testWrites, testFailedWrite, testSaveFailure, testCapacity };
+const CASES = { testStore, testOpening, testLaterDays, testUnusable, testWrites, testHistoryBetween, testFailedTakeBack, testLostAnswer, testFailedWrite, testSaveFailure, testCapacity };
 function run() { Object.keys(CASES).forEach(n => CASES[n]()); }
 
 if (require.main === module) {

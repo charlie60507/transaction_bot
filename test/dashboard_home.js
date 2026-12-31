@@ -156,12 +156,28 @@ function testEditorAndAdd() {
   tap(p, '[data-edone]', { 'data-edone': key });
   assert.strictEqual(p.textTxn('p1').posted, true, '完成並記帳 posts');
 
+  // 放回待記帳 sends an amount still being typed first, without waiting for the field's change event.
+  const big = p.ensureTextRowKey(p.textTxn('big')), real = p.document.querySelector, from = p.sent('updateTxns').length;
+  p.openEditor(big);
+  p.document.querySelector = sel => (sel === '[data-ef="amount"]' ? { value: '777' } : null);
+  tap(p, '[data-erec]', { 'data-trow': big });
+  p.document.querySelector = real;
+  assert.strictEqual(html(p, 'sheet-edit'), '', '放回待記帳 closes it');
+  assert.deepStrictEqual([p.textTxn('big').amount, p.textTxn('big').posted], [777, false], 'with the typed amount');
+  for (let i = from - 1; i < p.sent('updateTxns').length; i++) {
+    const c = p.sent('updateTxns')[i], items = JSON.parse(JSON.stringify(c.args[0]));
+    c.success({ results: items.map(x => ({ id: x.id, ok: true })) });
+  }
+  const patch = JSON.parse(JSON.stringify(p.last('updateTxns').args[0])).filter(x => x.id === 'big')[0].patch;
+  assert.deepStrictEqual(patch, { amount: '777', posted: false }, 'both are written');
+
   // The add form: the same static fields everywhere, its buttons filling them.
   const src = require('fs').readFileSync(require('./extract_panel').PANEL, 'utf8'), form = /id="add-form">([\s\S]*?)id="a-save"/.exec(src)[1];
   has(form, ['type="date" id="a-date"', 'type="time" id="a-time" aria-label="時間（選填）"', 'id="a-source"', 'id="a-mer"', 'id="a-cat"'], 'add form');
   assert.deepStrictEqual([...form.matchAll(/data-atype="([^"]+)"/g)].map(m => m[1]), ['支出', '收入', '轉帳']);
   p.openAddModal(null);
   assert.ok(p.nodes.addOverlay.classes.has('on'));
+  assert.ok(p.nodes.undoBar.classes.has('up'), '復原 leaves the keypad free');
   assert.deepStrictEqual([p.nodes['a-date'].value, p.nodes['a-time'].value, p.nodes['a-type'].value, p.nodes['a-cat'].value], ['2026-11-15', '', '支出', '']);
   assert.ok(html(p, 'a-sources').includes('data-source="國泰"') && html(p, 'a-sources').includes('data-source="現金"'), 'every account');
   const press = attrs => { const b = { attributes: [], id: '', getAttribute: k => (k in attrs ? attrs[k] : null), closest: () => b }; p.addFormClick({ target: b }); };
@@ -174,6 +190,7 @@ function testEditorAndAdd() {
   const sent = JSON.parse(JSON.stringify(p.last('addTxn').args[0]));
   assert.deepStrictEqual(sent, { date: '2026-11-15', time: '', amount: 12.7, type: '轉帳', source: '現金', merchant: '', cat: '交通' });
   assert.ok(!p.nodes.addOverlay.classes.has('on'), 'it closes at once');
+  assert.ok(!p.nodes.undoBar.classes.has('up'), 'and 復原 is back in its place');
   assert.strictEqual(p.nodes['a-cat'].value, '', 'and starts afresh');
   p.openAddModal(null);
   const n = p.sent('addTxn').length;

@@ -320,6 +320,8 @@
   .undo.on { display: flex; animation: sheet-rise .25s cubic-bezier(.2,.8,.2,1); }
   .undo span { flex: 1; min-width: 0; font-size: 15px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .undo button { min-height: 44px; padding: 0 14px; color: #35497c; font-size: 15px; font-weight: 700; }
+  /* On a phone the add form and the editor reach the bottom of the screen: the bar goes above them. */
+  @media (max-width: 899px) { .undo.up { top: calc(8px + env(safe-area-inset-top)); bottom: auto; } }
   @media (min-width: 900px) { .undo { left: 50%; right: auto; width: 420px; margin-left: -210px; bottom: 24px; } }
   .toast { position: fixed; left: 50%; bottom: 168px; transform: translateX(-50%) translateY(20px); background: var(--bg-raised); border: 1px solid var(--border); color: var(--text-primary); padding: 10px 18px; border-radius: var(--r-pill); font-size: 14px; opacity: 0; transition: all .2s; pointer-events: none; box-shadow: 0 6px 24px rgba(0,0,0,.4); z-index: 61; max-width: 90vw; }
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
@@ -675,20 +677,40 @@
       projects:s.projects.map(function(x){ return { name:text(x.name), start:text(x.start) }; }),
       baseline:{ mode:s.baseline&&s.baseline.mode==='budget'?'budget':'median', amount:s.baseline&&s.baseline.amount>0?s.baseline.amount:null } };
   }
-  /** Put the kept rows and lists on the page. Each row remembers the values it came with (_seed), so
-   *  a change made to it here can be told from an older value on the server when the list lands. */
+  /** Put the kept rows and lists on the page. Each row remembers the values it came with (_seed) and
+   *  how many writes of each field went out from here (_wrote, noteLocalWrite), so a change made to it
+   *  here can be told from an older value on the server when the list lands. */
   function seedKept(k){
     ACCOUNT_SOURCES=k.accounts; CATEGORY_LIST=k.categories; PROJECTS=k.projects; BASELINE=k.baseline;
     HISTORY={ complete:false, before:null, loadedFp:null, loading:false, failed:null };
     adoptTxns(k.rows, null);
     TXNS.forEach(function(t){
-      t._kept=true; t._seed={};
+      t._kept=true; t._seed={}; t._wrote={};
       LOCAL_FIELDS.forEach(function(f){ t._seed[f]=t[f]; });
     });
   }
-  /** A server row with the changes made here to its kept copy on top. */
+  /** Count a patch of a kept row, by the page fields it sets (a split sets the consumption too): n=1
+   *  when it is queued, n=-1 when it failed and so changed nothing. */
+  function noteLocalWrite(item,n){
+    var t=item.kind==='patch'?textTxn(item.rowKey):null; if(!t||!t._wrote) return;
+    var fields=Object.keys(item.patch); if('mine' in item.patch) fields.push('amount');
+    fields.forEach(function(f){ t._wrote[f]=Math.max(0,(t._wrote[f]||0)+n); });
+  }
+  /**
+   * A server row with the changes made here to its kept copy on top. A field counts as changed when it
+   * differs from the kept value, or when a write of it went out: after a post and its 復原 the value is
+   * the kept one again, while a list read between the two writes still says posted.
+   * The amount fields hang together as on the server: the consumption is 我的消費 on a split row and
+   * the charge on any other.
+   */
   function withLocalEdits(row, mine){
-    if(mine&&mine._seed) LOCAL_FIELDS.forEach(function(f){ if(mine[f]!==mine._seed[f]) row[f]=mine[f]; });
+    if(!mine||!mine._seed) return row;
+    var on={};
+    LOCAL_FIELDS.forEach(function(f){ if(mine[f]!==mine._seed[f]||mine._wrote[f]){ on[f]=true; row[f]=mine[f]; } });
+    if(on.type) row.mine=row.type==='轉帳'?null:mine.mine;   // the server sends none for a transfer
+    var split=row.type!=='轉帳'&&row.mine!=null;
+    if(on.amount){ if(split) row.mine=row.amount; else row.charged=row.amount; }
+    else if(on.type) row.amount=split?row.mine:row.charged;
     return row;
   }
   /**
@@ -1923,7 +1945,7 @@
    */
   function enqueueRowWrite(item){ enqueueRowWrites([item]); }
   function enqueueRowWrites(items){
-    items.forEach(function(item){ item.rowKey=textRowKey(item.rowKey); ROW_WRITE_QUEUE.items.push(item); });
+    items.forEach(function(item){ item.rowKey=textRowKey(item.rowKey); ROW_WRITE_QUEUE.items.push(item); noteLocalWrite(item,1); });
     pumpRowWrites();
   }
   function rowWriteBlocked(item){ var t=textTxn(item.rowKey); return !!(t&&t._pendingAdd); }
@@ -1970,13 +1992,13 @@
           entries.forEach(function(e,i){
             var r=results[i], ok=!!(r&&r.ok&&String(r.id)===String(payload[i].id));
             var err=ok?null:new Error((r&&r.error)?r.error:'沒有收到寫入結果');
-            e.members.forEach(function(m){ if(ok) m.onOk(); else m.onFail(err); });
+            e.members.forEach(function(m){ if(ok) m.onOk(); else { noteLocalWrite(m,-1); m.onFail(err); } });
           });
         });
       })
       .withFailureHandler(function(err){
         finishRowWrite(active,rowKeys,function(){
-          entries.forEach(function(e){ e.members.forEach(function(m){ m.onFail(err); }); });
+          entries.forEach(function(e){ e.members.forEach(function(m){ noteLocalWrite(m,-1); m.onFail(err); }); });
         });
       })
       .updateTxns(payload);
@@ -3584,6 +3606,7 @@
     function inert(id,on){ var el=document.getElementById(id); if(el) el.inert=on; }
     inert('shell',edit||list||add); inert('sheet-list',edit||add);
     if(document.body) document.body.style.overflow=(edit||list||add)?'hidden':'';
+    var bar=document.getElementById('undoBar'); if(bar&&bar.classList) bar.classList[edit||add?'add':'remove']('up');
   }
   var PAGES=[['home','首頁',IC_HOME],['analysis','總覽',IC_OVER],['trend','趨勢',IC_TREND],['search','搜尋',IC_FIND]];
   /** The page frame, mounted once: header, search field, page body, bottom bar and sheets. */
@@ -3748,7 +3771,7 @@
     });
     app.querySelectorAll('[data-erec]').forEach(function(b){ b.onclick=function(){
       var id=this.getAttribute('data-trow')||this.getAttribute('data-erec'), t=textTxn(id); if(!t) return;
-      if(openEdit===ensureTextRowKey(t)){ openEdit=null; openSplit=null; }
+      if(openEdit===ensureTextRowKey(t)){ flushAmount(); openEdit=null; openSplit=null; }
       commitRow(id,!t.posted);
     }; });
     // 我的消費: the split button opens the box. Commit is Enter or 確定 only — never blur, which on
