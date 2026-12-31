@@ -266,7 +266,96 @@ function testPostWithDrafts() {
   assert.deepStrictEqual(view(p.TXNS), start);
 }
 
-const CASES = { testRestoreServer, testOrders, testLostAnswer, testBar, testDeleteDoesNotAsk, testPostWithDrafts };
+/** 完成並記帳 in the editor, with an amount (and a name) typed and not saved yet. */
+function finishInEditor(p, id, amount, merchant) {
+  const key = p.ensureTextRowKey(p.textTxn(id));
+  p.openEditor(key);
+  p.document.querySelector = sel => (sel === '[data-ef="amount"]' ? { value: String(amount) } : null);
+  if (merchant) p.captureDraft(key, 'merchant', merchant);
+  p.finishEdit(key);
+  p.document.querySelector = () => null;
+}
+function row(p, id) { const t = p.textTxn(id); return [t.posted, t.amount, t.merchant]; }
+function atRest(s, label) {
+  const p = s.p, sheetNow = view(s.server.getAllTxns());
+  // An amount edited here keeps its old `charged` until the refresh, so that field is left out before it.
+  const own = list => list.map(line => line.split('|').filter((v, i) => FIELDS[i] !== 'charged').join('|'));
+  assert.deepStrictEqual(own(view(p.TXNS)), own(sheetNow), label + ': the page agrees with the sheet before any refresh');
+  s.drain();
+  assert.deepStrictEqual(view(p.TXNS), sheetNow, label + ': and after it');
+  assert.deepStrictEqual(Object.keys(p.ROW_COMMIT_INTENTS), [], label + ': no state is left behind');
+}
+
+/** Post, 復原, and post again with a typed amount before the first answer: the second post counts,
+ *  whichever of the writes fail and whether the first was running, queued or landed. */
+function testPostAgain() {
+  const firsts = { row: p => p.commitRow('r4', true), 'with drafts': p => finishInEditor(p, 'r4', 450, '加油站'), day: p => p.bulkPost(['r4'], '') };
+  Object.keys(firsts).forEach(name => ['running', 'queued', 'landed'].forEach(when => ['', '中油'].forEach(merchant => {
+    for (let n = 0; n < 8; n++) {
+      const how = [0, 1, 2].map(i => (n >> i & 1 ? 'fail' : 'ok'));
+      const label = [name, when, merchant || 'same name', how.join(' ')].join(' / ');
+      const s = connect(), p = s.p;
+      if (when === 'queued') p.applyEdit('r1', 'cat', '交通');
+      firsts[name](p);
+      if (when === 'landed') s.answer('ok');
+      p.nodes.undoBtn.onclick();
+      assert.deepStrictEqual(row(p, 'r4'), [false, 400, '加油'], label + ': 復原 shows at once');
+      finishInEditor(p, 'r4', 250, merchant);
+      const wanted = [true, 250, merchant || '加油'];
+      assert.deepStrictEqual(row(p, 'r4'), wanted, label + ': the second post and its amount show at once');
+      assert.strictEqual(bar(p), '已記帳 ' + wanted[2], label + ': with a 復原 of its own');
+      let i = 0;
+      while (p.INFLIGHT) s.answer(s.next() === 'getRecentTxns' ? 'ok' : how[i++] || 'ok');
+      if (how.indexOf('fail') < 0) assert.deepStrictEqual(row(p, 'r4'), wanted, label + ': and stand');
+      atRest(s, label);
+    }
+  })));
+
+  // The list's ✓, and 復原 of the second post, still before the first answer.
+  const s = connect(), p = s.p, start = view(p.TXNS);
+  p.commitRow('r4', true); p.nodes.undoBtn.onclick();
+  p.commitRow('r4', true);
+  assert.strictEqual(row(p, 'r4')[0], true, '✓ posts it again');
+  p.nodes.undoBtn.onclick();
+  assert.strictEqual(row(p, 'r4')[0], false);
+  while (p.INFLIGHT) s.answer('ok');
+  atRest(s, 'taken back twice');
+  assert.deepStrictEqual(view(p.TXNS), start, 'the sheet is back to its earlier state');
+}
+
+/** 放回待記帳 while the post is still on its way follows it too; the same press twice is sent once. */
+function testPutBackWhilePosting() {
+  ['ok', 'fail'].forEach(first => ['ok', 'fail'].forEach(second => {
+    const s = connect(), p = s.p, label = ['put back', first, second].join(' / ');
+    p.commitRow('r4', true); p.commitRow('r4', true);
+    assert.strictEqual(p.ROW_WRITE_QUEUE.items.length, 0, label + ': a repeated press adds no write');
+    p.commitRow('r4', false);
+    assert.strictEqual(row(p, 'r4')[0], false, label + ': it shows at once');
+    s.answer(first); s.answer(second);
+    atRest(s, label);
+    assert.strictEqual(cells(s.sheet, 'r4')[0] === true, first === 'ok' && second === 'fail', label);
+  }));
+
+  // The post fails, and so does 復原 of the put-back behind it: the row was never posted.
+  const lost = connect();
+  lost.p.commitRow('r4', true); lost.p.commitRow('r4', false); lost.p.nodes.undoBtn.onclick();
+  assert.strictEqual(row(lost.p, 'r4')[0], true, 'posted again at once');
+  while (lost.p.INFLIGHT) lost.answer(lost.next() === 'getRecentTxns' ? 'ok' : 'fail');
+  assert.strictEqual(row(lost.p, 'r4')[0], false);
+  atRest(lost, 'all of it fails');
+
+  // The post itself still waits for an earlier save of the name: nothing typed after it is lost.
+  const s = connect(), p = s.p, key = p.ensureTextRowKey(p.textTxn('r4'));
+  p.captureDraft(key, 'merchant', '加油站'); p.saveTextDraft(key, 'merchant');
+  p.commitRow(key, true);
+  p.commitRow(key, false);
+  finishInEditor(p, 'r4', 250);
+  while (p.INFLIGHT) s.answer('ok');
+  atRest(s, 'behind a name');
+  assert.deepStrictEqual(row(p, 'r4'), [true, 250, '加油站']);
+}
+
+const CASES = { testRestoreServer, testOrders, testLostAnswer, testBar, testDeleteDoesNotAsk, testPostWithDrafts, testPostAgain, testPutBackWhilePosting };
 function run() { Object.keys(CASES).forEach(n => CASES[n]()); }
 
 if (require.main === module) {

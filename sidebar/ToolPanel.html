@@ -2467,13 +2467,35 @@
     issueTextSave(id,field,d.revision,d.value);
   }
 
-  /** Send a queued Record only after older per-field writes have completed on the server. */
-  function trySendRowCommit(id){
+  /**
+   * A write of `from` did not land, so the sheet still holds `to`. A field that a later commit of the
+   * row has set keeps that value, and `to` becomes what this commit goes back to; a commit already
+   * taken back has its own reverse write on the way and needs `to` (op.lost) only if that fails too.
+   * Any other field goes back now, unless it was edited since. `intent` is the commit the write
+   * belongs to: later ones link back to it (`prev`).
+   */
+  function rowWriteLost(rowKey,from,to,intent){
+    var t=textTxn(rowKey), later={}, f;
+    for(var n=ROW_COMMIT_INTENTS[rowKey];n&&n!==intent;n=n.prev) for(f in n.undo) later[f]=n;
+    for(f in to){
+      if(later[f]){
+        var op=later[f].op;
+        if(op.undone) (op.lost=op.lost||{})[f]=to[f]; else op.before[f]=to[f];
+      }
+      else if(t&&t[f]===from[f]) t[f]=to[f];
+    }
+  }
+
+  /** Send a queued Record only after older per-field writes have completed on the server; `now` puts
+   *  it in the page's queue at once, behind them, because another commit of the row follows. */
+  function trySendRowCommit(id,now){
     id=textRowKey(id);
     var intent=ROW_COMMIT_INTENTS[id]; if(!intent||intent.queued) return;
-    var t=textTxn(id); if(t&&t._pendingAdd) return;
-    for(var i=0;i<intent.saved.length;i++){
-      if(textWriteQueue(id,intent.saved[i].field).active) return;
+    if(!now){
+      var t=textTxn(id); if(t&&t._pendingAdd) return;
+      for(var i=0;i<intent.saved.length;i++){
+        if(textWriteQueue(id,intent.saved[i].field).active) return;
+      }
     }
     intent.queued=true;
     intent.saved.forEach(function(s){
@@ -2482,6 +2504,8 @@
       q.active={token:s.token,revision:s.revision,rawValue:s.rawValue,value:s.value,record:true};
     });
     var seq=nextMutation();
+    // A later commit of the row may have taken this one's place: leave that one alone.
+    function endCommit(){ intent.done=true; if(ROW_COMMIT_INTENTS[id]===intent) delete ROW_COMMIT_INTENTS[id]; }
     enqueueRowWrite({ kind:'patch', rowKey:id, patch:intent.patch,
       onOk:function(){
         intent.saved.forEach(function(s){
@@ -2491,8 +2515,8 @@
             delete TEXT_DRAFTS[draftKey(id,s.field)]; syncTextCopies(id,s.field,s.value,true,false);
           }
         });
-        delete ROW_COMMIT_INTENTS[id];
-        if(intent.op) intent.op.ok=true;
+        endCommit();
+        intent.op.ok=true;
         settle(seq, true);
         ['merchant'].forEach(function(field){ drainTextWrite(id,field); });
       },
@@ -2500,12 +2524,14 @@
         intent.saved.forEach(function(s){
           var q=textWriteQueue(id,s.field); if(q.active&&q.active.token===s.token) q.active=null;
         });
-        delete ROW_COMMIT_INTENTS[id];
-        if(intent.op) intent.op.ok=false;
+        endCommit();
+        intent.op.ok=false;
         dropUndo(intent.bar);
         settle(seq, true);
         if(ROW_DELETE_INTENTS[id]) cancelDeleteIntent(id);
-        var currentTxn=textTxn(id); if(currentTxn) revertTxn(currentTxn.id,intent.undo); else repaint();
+        // Taken back already: the row shows the earlier values, or what was done to it since.
+        if(!intent.op.undone) rowWriteLost(id,intent.patch,intent.undo,intent);
+        repaint();
         toast('寫入失敗:'+((err&&err.message)||err),true);
         ['merchant'].forEach(function(field){ drainTextWrite(id,field); });
       },
@@ -2513,11 +2539,18 @@
   }
 
   /** Post a row (or put it back, posted=false) with any dirty text, and an amount the editor had not
-   *  saved yet (`amount`, optional), as one authoritative patch. 復原 takes all of it back. */
+   *  saved yet (`amount`, optional), as one authoritative patch. 復原 takes all of it back. While an
+   *  earlier commit of the row is still out this one follows it in the queue; only a repeat of the
+   *  same press is ignored. */
   function commitRow(id,posted,amount){
     var t=textTxn(id); if(!t) return;
-    id=ensureTextRowKey(t); if(ROW_COMMIT_INTENTS[id]||ROW_DELETE_INTENTS[id]) return;
-    var intent={patch:{posted:posted},undo:{posted:t.posted},saved:[],queued:false};
+    id=ensureTextRowKey(t); if(ROW_DELETE_INTENTS[id]) return;
+    var prev=ROW_COMMIT_INTENTS[id]||null;
+    if(prev){
+      if(t.posted===posted&&amount==null) return;
+      trySendRowCommit(id,true);
+    }
+    var intent={patch:{posted:posted},undo:{posted:t.posted},saved:[],queued:false,done:false,prev:prev};
     if(amount!=null){ intent.patch.amount=amount; intent.undo.amount=t.amount; t.amount=amount; }
     ['merchant'].forEach(function(field){
       var d=textDraft(id,field); if(!d||!d.dirty) return;
@@ -2527,7 +2560,7 @@
       intent.saved.push({field:field,revision:d.revision,rawValue:d.value,value:value});
     });
     ROW_COMMIT_INTENTS[id]=intent; t.posted=posted; render();
-    intent.op={ rowKey:id, before:intent.undo, after:intent.patch };
+    intent.op={ rowKey:id, before:intent.undo, after:intent.patch, intent:intent };
     intent.bar=offerUndo((posted?'已記帳 ':'已放回待記帳 ')+txnName(t), function(){ undoCommit(id,intent); });
     trySendRowCommit(id);
   }
@@ -2535,7 +2568,7 @@
    *  drop it. Otherwise the reverse patch follows it. */
   function undoCommit(id,intent){
     if(ROW_COMMIT_INTENTS[id]!==intent||intent.queued){ undoPatches([intent.op]); return; }
-    delete ROW_COMMIT_INTENTS[id];
+    if(intent.prev&&!intent.prev.done) ROW_COMMIT_INTENTS[id]=intent.prev; else delete ROW_COMMIT_INTENTS[id];
     var t=textTxn(id);
     if(t) for(var k in intent.undo) t[k]=intent.undo[k];
     intent.saved.forEach(function(s){ delete TEXT_DRAFTS[draftKey(id,s.field)]; });
@@ -2580,7 +2613,8 @@
   function txnName(t){ return String(t.merchant||'').trim()||(t.cat&&t.cat!=='未分類'?t.cat:'這筆交易'); }
   /**
    * Take back field writes: `ops` is [{ rowKey, before, after, ok }], `before` / `after` the fields as
-   * they were and as that write set them, and `ok` whether it landed (undefined while it is running).
+   * they were and as that write set them, `ok` whether it landed (undefined while it is running) and
+   * `intent` its commitRow, if it was one.
    * The rows show `before` at once. If the reverse write fails, a row whose write did land shows
    * `after` again, which is what the sheet still holds.
    */
@@ -2588,6 +2622,7 @@
     var items=[], failed=false;
     ops.forEach(function(op){
       var t=textTxn(op.rowKey); if(!t||ROW_DELETE_INTENTS[op.rowKey]) return;
+      op.undone=true;
       for(var k in op.before) t[k]=op.before[k];
       if('merchant' in op.before) delete TEXT_DRAFTS[draftKey(op.rowKey,'merchant')];
       var seq=nextMutation();
@@ -2595,8 +2630,7 @@
         onOk:function(){ settle(seq, true); },
         onFail:function(err){
           settle(seq, true);
-          var cur=textTxn(op.rowKey);
-          if(cur&&op.ok!==false) for(var f in op.after) if(cur[f]===op.before[f]) cur[f]=op.after[f];
+          rowWriteLost(op.rowKey,op.before,op.ok===false?(op.lost||{}):op.after,op.intent);
           repaint();
           if(!failed){ failed=true; toast('復原失敗:'+((err&&err.message)||err), true); }
         },
@@ -3488,7 +3522,8 @@
     var todo = ids.map(function(id){ var t=textTxn(id); if(!t||t.posted) return null;
       var rowKey=ensureTextRowKey(t); return ROW_DELETE_INTENTS[rowKey]?null:rowKey; }).filter(Boolean);
     if(!todo.length) return;
-    todo.forEach(function(rowKey){ var t=textTxn(rowKey); t.posted=true; });
+    // A commit of the row still waiting for a text save goes into the queue first, ahead of this one.
+    todo.forEach(function(rowKey){ trySendRowCommit(rowKey,true); textTxn(rowKey).posted=true; });
     render();
     var ops=todo.map(function(rowKey){ return { rowKey:rowKey, before:{ posted:false }, after:{ posted:true } }; });
     var bar=offerUndo((label||'')+todo.length+' 筆已記帳', function(){ undoPatches(ops); });
@@ -3502,7 +3537,7 @@
       var rowKey=op.rowKey, seq=nextMutation();
       return { kind:'patch', rowKey:rowKey, patch:{ posted:true },
         onOk:function(){ op.ok=true; settle(seq, true); one(); },
-        onFail:function(){ op.ok=false; settle(seq, true); var t=textTxn(rowKey); if(t) t.posted=false; if(ROW_DELETE_INTENTS[rowKey]) cancelDeleteIntent(rowKey); failed++; one(); },
+        onFail:function(){ op.ok=false; settle(seq, true); if(!op.undone) rowWriteLost(rowKey,op.after,op.before); if(ROW_DELETE_INTENTS[rowKey]) cancelDeleteIntent(rowKey); failed++; one(); },
         cancel:function(){ op.ok=false; settle(seq, false); var t=textTxn(rowKey); if(t) t.posted=false; failed++; one(); } };
     }));
   }

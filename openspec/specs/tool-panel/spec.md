@@ -78,7 +78,7 @@ Posting a row or a day, putting a row back, adding and deleting SHALL each offer
 
 ### Requirement: 復原 agrees with the sheet
 
-復原 SHALL follow the write it takes back in the same queue, so that pressed before, during or after it the page and the sheet end up the same. If the 復原 fails, the page MUST show what the sheet holds and say 復原失敗.
+復原 SHALL follow the write it takes back in the same queue, so that pressed before, during or after it the page and the sheet end up the same. If the 復原 fails, the page MUST show what the sheet holds and say 復原失敗. Posting the row again meanwhile MUST count, with any amount typed.
 
 #### Scenario: Pressed while the write runs
 
@@ -89,6 +89,11 @@ Posting a row or a day, putting a row back, adding and deleting SHALL each offer
 
 - **WHEN** the reverse write is rejected after the post landed
 - **THEN** the row shows as posted again with 復原失敗
+
+#### Scenario: Posted again before the first answer
+
+- **WHEN** the owner posts a row, presses 復原, types another amount and posts it again before the server has answered
+- **THEN** the row is posted with that amount, on the page and in the sheet
 
 ### Requirement: Readable on a phone and a desktop
 
