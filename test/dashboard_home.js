@@ -1,6 +1,6 @@
 'use strict';
 /*
- * The page frame and 首頁 (#117): four pages, 待記帳 on 首頁, what is reachable from everywhere, the
+ * The page frame and 首頁 (#117): three pages and the ways into search (#119), 待記帳 on 首頁, what is reachable from everywhere, the
  * figures the redesign has to keep, the one editor and the one add form, and what every page shows
  * while data is loading or has failed.
  */
@@ -54,10 +54,10 @@ function tap(p, sel, attrs) {
   b.onclick.call(b, { stopPropagation() {}, preventDefault() {}, target: b });
 }
 
-/** AC2: four pages, 首頁 first, and 設定, the sheet link and ＋ on every one of them. */
+/** Three pages, 首頁 first, and search, 設定, the sheet link and ＋ on every one of them. */
 function testPages() {
   const p = open();
-  assert.deepStrictEqual(Array.from(p.PAGES, x => [x[0], x[1]]), [['home', '首頁'], ['analysis', '總覽'], ['trend', '趨勢'], ['search', '搜尋']]);
+  assert.deepStrictEqual(Array.from(p.PAGES, x => [x[0], x[1]]), [['home', '首頁'], ['analysis', '總覽'], ['trend', '趨勢']]);
   assert.strictEqual(p.state.tab, 'home', 'the page opens on 首頁');
   assert.ok(html(p).includes('<h2>待記帳</h2>'), 'with 待記帳 on it');
   assert.strictEqual(p.nodes['page-title'].textContent, '11 月 15 日 週日');
@@ -71,9 +71,16 @@ function testPages() {
   assert.ok(shell.includes(p.sheetLink()) && /href="https:\/\/example\.invalid\/sheet"/.test(p.sheetLink()), 'the spreadsheet');
   assert.ok(/<nav class="bottom"[\s\S]*data-add aria-label="新增交易"/.test(shell), '＋ in the bottom bar');
   ['bottom', 'pills'].forEach(nav => assert.deepStrictEqual(
-    [...new RegExp('<nav class="' + nav + '"[\\s\\S]*?</nav>').exec(shell)[0].matchAll(/data-tab="([^"]+)"/g)].map(m => m[1]), ['home', 'analysis', 'trend', 'search'], nav));
+    [...new RegExp('<nav class="' + nav + '"[\\s\\S]*?</nav>').exec(shell)[0].matchAll(/data-tab="([^"]+)"/g)].map(m => m[1]), ['home', 'analysis', 'trend'], nav));
+  ['bottom', 'pills'].forEach(nav => {
+    const slot = /<button type="button" data-search>.*?<\/button>/.exec(new RegExp('<nav class="' + nav + '"[\\s\\S]*?</nav>').exec(shell)[0]);
+    assert.ok(slot && slot[0].includes('搜尋'), nav + ': the 搜尋 slot is a way in, not a page');
+  });
+  const header = /<header[\s\S]*?<\/header>/.exec(shell)[0], order = ['class="pills"', 'data-search aria-label="搜尋交易"', 'sheet-link', 'data-settings', 'class="topadd" data-add'];
+  order.forEach(part => assert.strictEqual(header.split(part).length, 2, 'the header has one ' + part));
+  assert.deepStrictEqual(order.map(part => header.indexOf(part)).sort((a, b) => a - b), order.map(part => header.indexOf(part)), 'in this order');
   const frame = shell;
-  ['analysis', 'trend', 'search', 'home'].forEach(tab => {
+  ['analysis', 'trend', 'home'].forEach(tab => {
     tap(p, '[data-tab]', { 'data-tab': tab });
     assert.strictEqual(p.state.tab, tab);
     assert.strictEqual(html(p, 'app'), frame, tab + ': the frame stays');
@@ -204,8 +211,8 @@ function testLoading() {
   const kept = JSON.stringify({ v: 1, d: '2026-11-15', days: [0, 7000], total: 7000, est: 9000, base: { ref: 6000, budget: false, months: 12 },
     pend: [['p1', '2026-11-15', '', '支出', 150, 150, null, '交通', '計程車', '國泰', '1234', '']], accounts: ['國泰'], cats: ['交通'], projects: [], baseline: { mode: 'median', amount: null } });
   const p = loadPanel({ now: NOW, snapshot: Buffer.from(kept, 'utf8').toString('base64') });
-  const pages = ['home', 'analysis', 'trend', 'search'];
-  ['analysis', 'trend', 'search'].forEach(tab => {
+  const pages = ['home', 'analysis', 'trend'];
+  ['analysis', 'trend'].forEach(tab => {
     const h = go(p, tab);
     assert.ok(h.includes('載入中…') && !/\$\d/.test(h) && !h.includes('data-row='), tab + ' waits');
     assert.strictEqual(html(p, 'dashboard-controls'), '', tab + ': no period to step through yet');

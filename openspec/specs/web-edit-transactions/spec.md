@@ -8,11 +8,11 @@ Correcting a transaction from the dashboard: which fields can change, what each 
 
 ### Requirement: One editor from every list
 
-A row in 待記帳, a day, a category, 最近記過的 or 搜尋 SHALL open the same editor for merchant, amount, category, type, split and deletion. An amount field MUST be offered for 支出 and 轉帳 only. Its main button is 完成並記帳 on a pending row and 完成 on a posted one, which also offers 放回待記帳.
+A row in 待記帳, a day, a category or 最近記過的, and a search result, SHALL open the same editor for merchant, amount, category, type, split and deletion. An amount field MUST be offered for 支出 and 轉帳 only. Its main button is 完成並記帳 on a pending row and 完成 on a posted one, which also offers 放回待記帳.
 
 #### Scenario: Same controls everywhere
 
-- **WHEN** the owner opens one row in 待記帳 and later in 搜尋
+- **WHEN** the owner opens one row in 待記帳 and later from a search result
 - **THEN** both offer the same controls and values
 
 #### Scenario: Income row

@@ -26,7 +26,7 @@
   .muted { color: var(--text-muted); }
   [hidden] { display: none !important; }
 
-  /* ---------- shell: four pages, a bottom bar on a phone and pills on a wide screen ---------- */
+  /* ---------- shell: three pages and 搜尋, a bottom bar on a phone and pills on a wide screen ---------- */
   .page { max-width: 1120px; margin: 0 auto; padding: max(16px, env(safe-area-inset-top)) 16px calc(112px + env(safe-area-inset-bottom)); }
   .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; margin-bottom: 10px; padding: 0 4px; }
   .top h1 { font-size: 24px; line-height: 1.2; font-weight: 700; letter-spacing: -.01em; }
@@ -114,6 +114,9 @@
   .tmeta { font-size: 13px; color: var(--text-muted); }
   .tmeta b, .attention { color: var(--attention); font-weight: inherit; }
   .tamt { flex: none; font-size: 17px; font-weight: 600; }
+  .tend { flex: none; text-align: right; }
+  .tend > span { display: block; }
+  .tpend { font-size: 13px; color: var(--attention); }
   .tpost { flex: none; width: 48px; height: 48px; display: grid; place-items: center; }
   .tpost i { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; border: 1.5px solid #5b6272; color: var(--text-muted); transition: background .15s; }
   .tpost:hover i, .tpost:active i { background: var(--good); border-color: var(--good); color: var(--on-accent); }
@@ -220,9 +223,18 @@
   .kv.shops > div > span:first-child { color: var(--text-primary); white-space: nowrap; }
   .kv small { display: block; font-size: 13px; color: var(--text-muted); }
   /* ---------- 搜尋 ---------- */
-  .search { width: 100%; height: 50px; margin-bottom: 14px; padding: 0 18px; border: 0; border-radius: 16px; background: var(--bg-raised); color: var(--text-primary); font: inherit; font-size: 16px; }
+  /* A page of its own over the current one: above the bottom bar, below the editor and 復原. */
+  .search-page { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; background: var(--bg-void); }
+  .search-top { flex: none; display: flex; align-items: center; gap: 4px; width: 100%; max-width: 760px; margin: 0 auto; padding: max(16px, env(safe-area-inset-top)) 16px 14px 6px; }
+  .search-field { position: relative; flex: 1; min-width: 0; }
+  .search-x { position: absolute; top: 3px; right: 3px; width: 44px; height: 44px; display: grid; place-items: center; border-radius: var(--r-ctl); color: var(--text-muted); }
+  .search-box { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 max(16px, calc((100% - 760px) / 2 + 24px)) calc(96px + env(safe-area-inset-bottom)); outline: none; }
+  @media (min-width: 900px) { .search-top { padding: 24px 24px 14px; } }
+  .search { display: block; width: 100%; height: 50px; padding: 0 52px 0 18px; border: 0; border-radius: 16px; background: var(--bg-raised); color: var(--text-primary); font: inherit; font-size: 16px; }
   .search::placeholder, .field::placeholder { color: var(--text-muted); }
+  .search::-webkit-search-cancel-button, .search::-webkit-search-decoration { display: none; -webkit-appearance: none; }
   .search-n { padding: 0 4px 8px; font-size: 13px; color: var(--text-muted); }
+  .search-n .retry { margin-left: 8px; }
 
   /* ---------- sheets: from the bottom on a phone, centred on a wide screen ---------- */
   .sheet-host { display: none; }
@@ -614,7 +626,9 @@
   var PROJECT_SAVING = {};          // category -> true while its setCategoryProject is in flight
   var BASELINE_SAVING = false;
 
-  var state = { tab:'home', scope:'month', selYear:NOW.year, selMonth:NOW.month, q:'',
+  var state = { tab:'home', scope:'month', selYear:NOW.year, selMonth:NOW.month,
+                // 搜尋 is open over the page `tab`; its query is kept until the page is reloaded.
+                search:false, q:'',
                 // 含專案: off by default, shared by 總覽 (年) and 趨勢.
                 withProjects:false,
                 // 總覽 年: the month whose bar is picked ('YYYY-MM'), or null for the whole year.
@@ -1256,7 +1270,8 @@
   }
 
   // ---------- one transaction row, on every page ----------
-  /** opts.full: the date line (lists that span days); opts.post: the ✓ button; opts.back: 放回. */
+  /** opts.full: the date line (lists that span days); opts.post: the ✓ button; opts.back: 放回.
+   *  opts.find: a search result, which always shows its year and has 待記帳 under the amount. */
   function rowItem(t,opts){
     opts=opts||{};
     var key=ensureTextRowKey(t), deleting=isRowDeleting(t), un=!t.cat||t.cat==='未分類', name=t.merchant||'(無說明)';
@@ -1264,10 +1279,16 @@
     var meta=(un?'<b>選類別</b>':esc(t.cat))+' · '+(opts.pend&&!t.posted?'待記帳 · ':'')+(opts.full?dayName(t.y,t.m,t.d)+' · ':'')+where
       +(opts.full&&t.type!=='支出'?' · '+esc(t.type):'')
       +(advOf(t)>0?' · 代墊 $'+fmt(advOf(t)):'');
+    var amount='<span class="tamt num">'+(t.type==='收入'?'+':'')+'$'+fmt(t.amount)+'</span>';
+    if(opts.find){
+      meta=[un?'未分類':t.cat, t.y+'/'+t.m+'/'+t.d+(t.hm?' '+t.hm:''), t.bank, t.type!=='支出'?t.type:'', advOf(t)>0?'代墊 $'+fmt(advOf(t)):'']
+        .filter(Boolean).map(esc).join(' · ');
+      amount='<span class="tend">'+amount+(t.posted?'':'<span class="tpend">待記帳</span>')+'</span>';
+    }
     return '<div class="trow'+(deleting?' deleting':'')+'" data-row="'+esc(t.rowId||t.id)+'"'+(deleting?' aria-busy="true"':'')+'>'
       +'<button type="button" class="tmain" data-edit="'+esc(key)+'"'+(deleting?' disabled':'')+'>'+catTile(t.cat||'未分類',catColor(t.cat||'未分類'))
       +'<span class="tmid"><span class="tmer">'+esc(name)+'</span><span class="tmeta">'+(deleting?'<span class="txdeleting" role="status">刪除中…</span>':meta)+'</span></span>'
-      +'<span class="tamt num">'+(t.type==='收入'?'+':'')+'$'+fmt(t.amount)+'</span></button>'
+      +amount+'</button>'
       +(opts.post&&!deleting?'<button type="button" class="tpost" data-erec="'+esc(t.id)+'" data-trow="'+esc(key)+'" aria-label="記帳：'+esc(name)+'"><i>'+svgIcon(IC_CHECK,17)+'</i></button>':'')
       +(opts.back&&!deleting?'<button type="button" class="tback" data-erec="'+esc(t.id)+'" data-trow="'+esc(key)+'" aria-label="放回待記帳：'+esc(name)+'">放回</button>':'')
       +'</div>';
@@ -1325,7 +1346,7 @@
   function historyPanel(r){
     return '<div class="card empty">'+esc(periodLabel(r))+' · '+historyWaitText()+historyRetry()+'</div>';
   }
-  /** What 總覽, 趨勢 and 搜尋 show until the first load has landed; the retry sits above the page. */
+  /** What 總覽, 趨勢 and 搜尋 show until the first load has landed. */
   function firstLoadPanel(){
     return '<div class="card empty">'+(FIRST_LOAD.state==='failed'?'載入失敗，還沒有資料可以顯示':'載入中…')+'</div>';
   }
@@ -1600,14 +1621,50 @@
   }
 
   // ---------- 搜尋 ----------
-  /** Results under the mounted field, newest first; with nothing typed, the newest rows. */
+  /** Results under the mounted field, newest first; with nothing typed, the newest rows. What is still
+   *  loading or has failed is said here with its own 重試, because the page underneath is out of reach. */
   function searchPanel(q){
+    if(!dataReady()) return loadNote()||firstLoadPanel();
     var asked=String(q||'').trim(), hits=asked?searchHits(TXNS,q):TXNS.slice().sort(newestFirst), extra=Math.max(0,hits.length-SEARCH_CAP), h='';
     // Until the history is complete the results come from the loaded rows only, and say so.
-    if(!HISTORY.complete) h+='<div class="search-n">'+historyWaitText()+' · 目前只搜尋 '+historyFromText()+' 起的交易</div>';
+    if(!HISTORY.complete) h+='<div class="search-n">'+historyWaitText()+' · 目前只搜尋 '+historyFromText()+' 起的交易'+historyRetry()+'</div>';
     if(!hits.length) return h+'<div class="empty">'+(asked?'找不到「'+esc(asked)+'」的交易':'還沒有交易')+'</div>';
-    h+='<div class="search-n num">'+(asked?hits.length+' 筆'+(extra?' · 還有 '+extra+' 筆':''):'最新的 '+Math.min(hits.length,SEARCH_CAP)+' 筆')+'</div>';
-    return h+'<div class="group search-results">'+hits.slice(0,SEARCH_CAP).map(function(t){ return rowItem(t,{ full:true, pend:true }); }).join('')+'</div>';
+    h+='<div class="search-n num">'+(asked?hits.length+' 筆'+(extra?' · 還有 '+extra+' 筆':''):'最近的交易')+'</div>';
+    return h+'<div class="group search-results">'+hits.slice(0,SEARCH_CAP).map(function(t){ return rowItem(t,{ find:true }); }).join('')+'</div>';
+  }
+  /** Draw the search page. The field is mounted once and never touched here. The results are rewritten
+   *  only when their markup changed, at the scroll position they have at that moment; closed, they are
+   *  empty, so no hidden copy of a row is left in the document. */
+  var SEARCH_HTML='';
+  function paintSearch(){
+    var layer=document.getElementById('search'), box=document.getElementById('search-results'); if(!layer||!box) return;
+    layer.hidden=!state.search;
+    document.getElementById('search-clear').hidden=!state.q;
+    var html=state.search?searchPanel(state.q):''; if(html===SEARCH_HTML) return;
+    var top=box.scrollTop;
+    box.innerHTML=SEARCH_HTML=html; box.scrollTop=top;
+  }
+  /** The control that opened search and the window's scroll position then. The control comes from the
+   *  click: Safari does not focus a tapped button. */
+  var SEARCH_RETURN=null;
+  function openSearch(opener){
+    if(state.search) return;
+    SEARCH_RETURN={ el:opener, x:window.pageXOffset||0, y:window.pageYOffset||0 };
+    state.search=true; render();
+    document.getElementById('search-results').scrollTop=0;
+    // In the same call as the tap, or the iPhone keyboard stays away.
+    document.getElementById('q').focus({ preventScroll:true });
+  }
+  function closeSearch(){
+    if(!state.search) return;
+    var back=SEARCH_RETURN||{}; SEARCH_RETURN=null;
+    state.search=false; searchComposing=false; render();
+    if(window.scrollTo) window.scrollTo(back.x||0,back.y||0);
+    if(back.el&&back.el.focus) back.el.focus({ preventScroll:true });
+  }
+  function clearSearch(){
+    var q=document.getElementById('q');
+    q.value=''; searchComposing=false; onSearchInput.call(q);
   }
 
   // ---------- sheets: a list of rows, and the one editor ----------
@@ -1659,23 +1716,31 @@
     el.innerHTML=html; el.className='sheet-host'+(html?' on'+(was?'':' opening'):''); SHEET_HTML[id]=html;
     box=el.querySelector('.sheet-scroll'); if(box&&was) box.scrollTop=top;
   }
-  /** What had focus when each sheet opened, so closing it gives the focus back. */
+  /** What opened each sheet, so closing it gives the focus back: the tapped control when the caller
+   *  passes it (Safari does not focus one), else what had the focus. */
   var SHEET_RETURN={};
-  function openSheet(id,change){
-    SHEET_RETURN[id]=focusKey(document.activeElement);
+  function openSheet(id,change,opener){
+    SHEET_RETURN[id]=focusKey(opener||document.activeElement);
     change(); render();
     var el=document.getElementById(id), x=el&&el.querySelector('.xbtn'); if(x&&x.focus) x.focus({ preventScroll:true });
   }
   function closeSheet(id,change){
-    change(); render();
-    var back=SHEET_RETURN[id]?focusMatches(document,SHEET_RETURN[id])[0]:null; SHEET_RETURN[id]=null;
-    if(back&&back.focus) back.focus({ preventScroll:true });
+    change(); render(); returnFocus(id);
+  }
+  /** Give the focus back after a sheet closed and the page was drawn. */
+  function returnFocus(id){ var key=SHEET_RETURN[id]; SHEET_RETURN[id]=null; focusOn(key); }
+  /** Focus the first enabled control the key names, without scrolling to it. In search, the results
+   *  stand in for one that is gone: never the field, which would raise the keyboard. */
+  function focusOn(key){
+    var to=focusMatches(document,key).filter(function(el){ return !el.disabled; })[0];
+    if(!to&&searchOnTop()) to=document.getElementById('search-results');
+    if(to&&to.focus) to.focus({ preventScroll:true });
   }
   function openRowList(change){ openSheet('sheet-list',function(){ openHeatDay=null; openList=null; LIST_ALL=false; change(); }); }
   function closeList(){ closeSheet('sheet-list',function(){ openHeatDay=null; openList=null; }); }
-  function openEditor(id){
+  function openEditor(id,opener){
     var t=textTxn(id); if(!t||isRowDeleting(t)) return;
-    openSheet('sheet-edit',function(){ openEdit=ensureTextRowKey(t); openSplit=null; CATS_OPEN.edit=false; });
+    openSheet('sheet-edit',function(){ openEdit=ensureTextRowKey(t); openSplit=null; CATS_OPEN.edit=false; }, opener);
   }
   /** Everything in the editor saves as it is made; closing sends what is still in a field. */
   function closeEditor(){
@@ -1696,7 +1761,7 @@
     var v=typedAmount(), n=v==null?null:Number(v);
     if(v!=null&&(!isFinite(n)||n<=0)){ toast('金額需大於 0', true); return; }
     openEdit=null; openSplit=null;
-    commitRow(id,true,n);
+    commitRow(id,true,n); returnFocus('sheet-edit');
   }
 
   /** Five to a row, the first ten in the owner's order; 更多 shows the rest. The chosen one is always
@@ -2297,10 +2362,13 @@
   }
 
   /** Every element the key names, in document order. The key is NOT unique: one transaction can be in
-   *  the page and in an open list at once, with identical data-edit / data-erec. */
+   *  the page and in an open list or the search results at once, with identical data-edit / data-erec.
+   *  A copy in a layer that is out of reach cannot take the focus and is left out. */
   function focusMatches(doc,key){
     if(!doc||!key||!doc.querySelectorAll) return [];
-    try{ return doc.querySelectorAll(key)||[]; }catch(e){ return []; }
+    try{
+      return Array.prototype.filter.call(doc.querySelectorAll(key)||[],function(el){ return !(el.closest&&el.closest('[inert]')); });
+    }catch(e){ return []; }
   }
   /** WHICH of those copies currently holds focus. Restoring by the first match would drop the
    *  caret into a different copy of the row than the one being typed in. */
@@ -2316,6 +2384,8 @@
    * so the repaints that genuinely remain do not move the page under the owner. A row whose id
    * the edit itself changed cannot be found again; that control loses focus exactly as it does
    * today, and so does one whose copy count changed under it — the first match is the fallback.
+   * On the search page the results take the focus instead of losing it. Focusing never scrolls: a
+   * list may have been scrolled on since.
    */
   function repaint(){
     if(hasActiveComposition()){ PENDING_REPAINT=true; return; }
@@ -2334,8 +2404,9 @@
     if(key&&doc){
       var all=focusMatches(doc,key);
       var next=all.length?(all[idx]||all[0]):null;
-      if(next){
-        try{ next.focus(); }catch(e3){}
+      if((!next||next.disabled)&&searchOnTop()) focusOn(key);
+      else if(next){
+        try{ next.focus({ preventScroll:true }); }catch(e3){}
         if(sel){ try{ if(typeof next.selectionStart==='number') next.setSelectionRange(sel[0],sel[1]); }catch(e4){} }
       }
     }
@@ -2561,7 +2632,7 @@
     });
     ROW_COMMIT_INTENTS[id]=intent; t.posted=posted; render();
     intent.op={ rowKey:id, before:intent.undo, after:intent.patch, intent:intent };
-    intent.bar=offerUndo((posted?'已記帳 ':'已放回待記帳 ')+txnName(t), function(){ undoCommit(id,intent); });
+    intent.bar=offerUndo((posted?'已記帳 ':'已放回待記帳 ')+txnName(t), function(){ undoCommit(id,intent); }, id);
     trySendRowCommit(id);
   }
   /** 復原 of commitRow. While it still waits for an earlier text save of the row nothing has been sent:
@@ -2594,8 +2665,9 @@
   // 復原 is itself a write: it joins the same queue behind the write it takes back, so it is right
   // whether that write has not left yet, is running, has landed or has failed.
   var UNDO=null, UNDO_TIMER=null, UNDO_MS=5000;
-  function offerUndo(text,run){
-    var u={ run:run }; UNDO=u;
+  /** `row`: the key of the one row the action was about, when there is one. */
+  function offerUndo(text,run,row){
+    var u={ run:run, row:row }; UNDO=u;
     clearTimeout(UNDO_TIMER);
     var label=document.getElementById('undoText'), bar=document.getElementById('undoBar');
     if(label) label.textContent=text;
@@ -2609,7 +2681,13 @@
     UNDO=null; clearTimeout(UNDO_TIMER);
     var bar=document.getElementById('undoBar'); if(bar) bar.classList.remove('on');
   }
-  function pressUndo(){ var u=UNDO; if(!u) return; dropUndo(u); u.run(); }
+  /** The bar lies outside every layer and hides on the press, so in search the focus goes to the row it
+   *  brought back, which only the bar itself can name. */
+  function pressUndo(){
+    var u=UNDO; if(!u) return;
+    dropUndo(u); u.run();
+    if(searchOnTop()) focusOn(u.row?'button[data-edit="'+u.row+'"]':null);
+  }
   function txnName(t){ return String(t.merchant||'').trim()||(t.cat&&t.cat!=='未分類'?t.cat:'這筆交易'); }
   /**
    * Take back field writes: `ops` is [{ rowKey, before, after, ok }], `before` / `after` the fields as
@@ -2649,7 +2727,7 @@
     var rowKey=ensureTextRowKey(t); if(ROW_DELETE_INTENTS[rowKey]) return;
     // `row`: a list read after the delete and landing before its answer already lacks the row.
     var intent=ROW_DELETE_INTENTS[rowKey]={ sent:false, row:t };
-    intent.bar=offerUndo('已刪除 '+txnName(t), function(){ undoDelete(rowKey,intent); });
+    intent.bar=offerUndo('已刪除 '+txnName(t), function(){ undoDelete(rowKey,intent); }, rowKey);
     repaint();
     trySendDelete(rowKey);
   }
@@ -3371,7 +3449,7 @@
     // A manual add is a local mutation too, and it adopts no list of its own — so it settles
     // through settle(), which is what makes an edit response it superseded get refetched.
     TXNS.push(temp); closeAddModal(); render();
-    var bar=offerUndo('已記下 '+txnName(temp)+' $'+fmt(amt), function(){ undoAdd(tempTextRow); });
+    var bar=offerUndo('已記下 '+txnName(temp)+' $'+fmt(amt), function(){ undoAdd(tempTextRow); }, tempTextRow);
     var addSeq=nextMutation();
     // The success handler adopts the server's hm as well as its id: the server decides what
     // counts as "no time" (midnight does not count), so taking its answer keeps this row
@@ -3526,7 +3604,7 @@
     todo.forEach(function(rowKey){ trySendRowCommit(rowKey,true); textTxn(rowKey).posted=true; });
     render();
     var ops=todo.map(function(rowKey){ return { rowKey:rowKey, before:{ posted:false }, after:{ posted:true } }; });
-    var bar=offerUndo((label||'')+todo.length+' 筆已記帳', function(){ undoPatches(ops); });
+    var bar=offerUndo((label||'')+todo.length+' 筆已記帳', function(){ undoPatches(ops); }, todo.length===1?todo[0]:null);
     var failed=0, left=todo.length;
     function one(){
       if(--left>0||!failed) return;
@@ -3635,31 +3713,40 @@
     state.scope='month'; state.selYear=NOW.year; state.selMonth=NOW.month; state.trendWinEnd=null; state.yearPick=null; closeLists();
   }
   function goTab(tab){ state.tab=tab; closeLists(); render(); if(window.scrollTo) window.scrollTo(0,0); }
-  /** Everything under the top sheet is out of reach while it is open, and the page does not scroll. */
+  function editorOpen(){ return !!(openEdit&&textTxn(openEdit)); }
+  function sheetOpen(){ return editorOpen()||!!(openHeatDay||openList)||addSheetOpen(); }
+  function searchOnTop(){ return state.search&&!sheetOpen(); }
+  /** Everything under the top sheet, or under search, is out of reach while it is open, and the page does not scroll. */
   function setBackground(){
-    var edit=!!(openEdit&&textTxn(openEdit)), list=!!(openHeatDay||openList), add=addSheetOpen();
+    var edit=editorOpen(), sheet=sheetOpen(), add=addSheetOpen();
     function inert(id,on){ var el=document.getElementById(id); if(el) el.inert=on; }
-    inert('shell',edit||list||add); inert('sheet-list',edit||add);
-    if(document.body) document.body.style.overflow=(edit||list||add)?'hidden':'';
+    inert('shell',sheet||state.search); inert('search',sheet); inert('sheet-list',edit||add);
+    if(document.body) document.body.style.overflow=(sheet||state.search)?'hidden':'';
     var bar=document.getElementById('undoBar'); if(bar&&bar.classList) bar.classList[edit||add?'add':'remove']('up');
   }
-  var PAGES=[['home','首頁',IC_HOME],['analysis','總覽',IC_OVER],['trend','趨勢',IC_TREND],['search','搜尋',IC_FIND]];
-  /** The page frame, mounted once: header, search field, page body, bottom bar and sheets. */
+  var PAGES=[['home','首頁',IC_HOME],['analysis','總覽',IC_OVER],['trend','趨勢',IC_TREND]];
+  /** The page frame, mounted once: header, page body, bottom bar, the search page and sheets. Every
+   *  [data-search] opens search; the 搜尋 slots among the pages are no page, so never the current one. */
   function mountShell(){
     if(document.getElementById('dashboard-content')) return;
     var settingsIcon='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
     var tabs=PAGES.map(function(p){ return '<button type="button" data-tab="'+p[0]+'">'+svgIcon(p[2],24)+'<span>'+p[1]+'</span></button>'; });
-    SHEET_HTML={};
+    SHEET_HTML={}; SEARCH_HTML='';
     document.getElementById('app').innerHTML='<div id="shell"><div class="page">'
       +'<header class="top"><div><h1 id="page-title"></h1><div class="page-sync" id="page-sync" aria-live="polite"></div></div>'
-      +'<div class="top-acts">'+sheetLink()+'<button type="button" class="iconbtn" id="settings-open" data-settings aria-label="開啟設定" title="設定">'+settingsIcon+'</button>'
-      +'<nav class="pills" aria-label="主要頁面">'+PAGES.map(function(p){ return '<button type="button" data-tab="'+p[0]+'">'+p[1]+'</button>'; }).join('')+'</nav>'
+      +'<div class="top-acts"><nav class="pills" aria-label="主要頁面">'+PAGES.map(function(p){ return '<button type="button" data-tab="'+p[0]+'">'+p[1]+'</button>'; }).join('')+'<button type="button" data-search>搜尋</button></nav>'
+      +'<button type="button" class="iconbtn" data-search aria-label="搜尋交易" title="搜尋交易">'+svgIcon(IC_FIND,20)+'</button>'
+      +sheetLink()+'<button type="button" class="iconbtn" id="settings-open" data-settings aria-label="開啟設定" title="設定">'+settingsIcon+'</button>'
       +'<button type="button" class="topadd" data-add>'+svgIcon(IC_PLUS,18)+'新增</button></div></header>'
       +'<div id="load-note"></div>'
-      +'<input class="search" id="q" type="search" placeholder="店家、類別或金額" aria-label="搜尋交易" value="'+esc(state.q)+'" spellcheck="false" autocomplete="off" hidden>'
       +'<div id="dashboard-controls"></div>'
       +'<div class="body-grid"><div class="home-side"><div id="home-card"></div><div id="home-add"></div></div><div id="dashboard-content"></div></div></div>'
-      +'<nav class="bottom" aria-label="主要頁面">'+tabs[0]+tabs[1]+'<button type="button" class="addfab" data-add aria-label="新增交易">'+svgIcon(IC_PLUS,28)+'</button>'+tabs[2]+tabs[3]+'</nav></div>'
+      +'<nav class="bottom" aria-label="主要頁面">'+tabs[0]+tabs[1]+'<button type="button" class="addfab" data-add aria-label="新增交易">'+svgIcon(IC_PLUS,28)+'</button>'+tabs[2]+'<button type="button" data-search>'+svgIcon(IC_FIND,24)+'<span>搜尋</span></button></nav></div>'
+      +'<div class="search-page" id="search" role="dialog" aria-modal="true" aria-label="搜尋交易" hidden><div class="search-top">'
+      +'<button type="button" class="iconbtn" id="search-close" aria-label="關閉搜尋">'+svgIcon(IC_PREV,24)+'</button>'
+      +'<div class="search-field"><input class="search" id="q" type="search" placeholder="店家、類別或金額" aria-label="搜尋交易" value="'+esc(state.q)+'" spellcheck="false" autocomplete="off">'
+      +'<button type="button" class="search-x" id="search-clear" aria-label="清除搜尋" hidden>'+svgIcon(IC_X,18)+'</button></div></div>'
+      +'<div class="search-box" id="search-results" role="region" aria-label="搜尋結果" tabindex="-1"></div></div>'
       +'<div class="sheet-host" id="sheet-list"></div><div class="sheet-host" id="sheet-edit"></div>';
     var q=document.getElementById('q');
     q.oninput=onSearchInput;
@@ -3670,6 +3757,10 @@
     q.oncompositionend=onSearchCompositionEnd;
     q.onblur=onSearchBlur;
     q.onkeydown=onSearchKeydown;
+    document.getElementById('search-close').onclick=closeSearch;
+    var x=document.getElementById('search-clear');
+    x.onmousedown=function(e){ e.preventDefault(); };   // the press leaves the focus in the field
+    x.onclick=function(){ clearSearch(); q.focus({ preventScroll:true }); };
   }
   /** The line under the title: how fresh the figures are. */
   function syncText(){
@@ -3694,14 +3785,14 @@
       ?NOW.month+' 月 '+NOW.day+' 日 週'+DOW[new Date(NOW.year,NOW.month-1,NOW.day).getDay()]
       :PAGES.filter(function(p){ return p[0]===tab; })[0][1];
     document.getElementById('page-sync').textContent=syncText();
-    document.getElementById('q').hidden=tab!=='search';
     // Settings shows and writes the lists of the sheet, so it waits for them.
     document.getElementById('settings-open').disabled=!ready;
     put('load-note',loadNote());
     put('dashboard-controls',ready&&(tab==='analysis'||tab==='trend')?periodControls():'');
     put('home-card',tab==='home'?homeCard():'');
     put('dashboard-content',tab==='home'?pendingSection():!ready?firstLoadPanel()
-      :tab==='analysis'?overviewTab():tab==='trend'?trendTab():searchPanel(state.q));
+      :tab==='analysis'?overviewTab():trendTab());
+    paintSearch();
     paintSheet('sheet-list',listSheet());
     paintSheet('sheet-edit',editSheet());
     placeAddForm(); paintAddForm(); setBackground();
@@ -3713,10 +3804,14 @@
   }
   // The input stays mounted across rendering, so even a composing input can refresh
   // results safely. Some mobile keyboards keep composition active after selecting text.
+  // Only the results are drawn, not the page underneath; a changed query shows them from the top.
   function onSearchInput(){
     if(state.q===this.value) return;
     state.q=this.value;
-    repaint();
+    paintSearch();
+    if(!state.search) return;
+    document.getElementById('search-results').scrollTop=0;
+    attach(document.getElementById('search'));
   }
   function onSearchCompositionStart(){
     searchComposing=true;
@@ -3736,14 +3831,12 @@
   }
   function onSearchKeydown(e){
     if(searchComposing||isImeKeyEvent(e)) return;
-    if(e.key==='Escape'){
-      e.preventDefault();
-      this.value='';
-      onSearchInput.call(this);
-    }
+    // With nothing to clear, Escape goes on to sheetEscape(), which closes search.
+    if(e.key==='Escape'&&this.value){ e.preventDefault(); clearSearch(); }
   }
-  function attach(){
-    var app=document.getElementById('app');
+  /** Bind the controls in `root`, by default the whole page. */
+  function attach(root){
+    var app=root||document.getElementById('app');
     // Every control inside a sheet keeps the focus where it is on press: a field that lost it would save
     // and repaint the sheet between the press and the click, and the click would hit nothing.
     app.querySelectorAll('.sheet button').forEach(function(b){ b.onmousedown=function(e){ e.preventDefault(); }; });
@@ -3751,6 +3844,7 @@
       b.setAttribute('aria-pressed',String(b.getAttribute('data-tab')===state.tab));
       b.onclick=function(){ goTab(this.getAttribute('data-tab')); };
     });
+    app.querySelectorAll('[data-search]').forEach(function(b){ b.onclick=function(){ openSearch(this); }; });
     app.querySelectorAll('[data-period]').forEach(function(b){ b.onclick=function(){ setPeriod(this.getAttribute('data-period')); render(); }; });
     app.querySelectorAll('[data-step]').forEach(function(b){ b.onclick=function(){ if(this.disabled) return; stepPeriod(+this.getAttribute('data-step')); render(); }; });
     // The 首頁 card ('now') and 回到這個月 ('back') go to the current month, 看類別 keeps the period.
@@ -3774,7 +3868,7 @@
     app.querySelectorAll('[data-recent]').forEach(function(b){ b.onclick=function(){ openRowList(function(){ openList={ kind:'recent' }; }); }; });
     app.querySelectorAll('[data-listall]').forEach(function(b){ b.onclick=function(){ LIST_ALL=true; render(); }; });
     app.querySelectorAll('[data-listclose]').forEach(function(b){ b.onclick=closeList; });
-    app.querySelectorAll('[data-edit]').forEach(function(b){ b.onclick=function(){ openEditor(this.getAttribute('data-edit')); }; });
+    app.querySelectorAll('[data-edit]').forEach(function(b){ b.onclick=function(){ openEditor(this.getAttribute('data-edit'),this); }; });
     app.querySelectorAll('[data-editclose]').forEach(function(b){ b.onclick=closeEditor; });
     app.querySelectorAll('[data-edone]').forEach(function(b){ b.onclick=function(){ finishEdit(this.getAttribute('data-edone')); }; });
     app.querySelectorAll('[data-ef]').forEach(function(el){
@@ -3806,8 +3900,10 @@
     });
     app.querySelectorAll('[data-erec]').forEach(function(b){ b.onclick=function(){
       var id=this.getAttribute('data-trow')||this.getAttribute('data-erec'), t=textTxn(id); if(!t) return;
-      if(openEdit===ensureTextRowKey(t)){ flushAmount(); openEdit=null; openSplit=null; }
+      var editing=openEdit===ensureTextRowKey(t);
+      if(editing){ flushAmount(); openEdit=null; openSplit=null; }
       commitRow(id,!t.posted);
+      if(editing) returnFocus('sheet-edit');
     }; });
     // 我的消費: the split button opens the box. Commit is Enter or 確定 only — never blur, which on
     // touch is part of the same tap heading for another control. Only ONE split box is ever open.
@@ -3839,8 +3935,9 @@
       };
     });
     app.querySelectorAll('[data-del]').forEach(function(b){ b.onclick=function(e){
-      e.stopPropagation(); openEdit=null; openSplit=null;
+      e.stopPropagation(); var editing=!!openEdit; openEdit=null; openSplit=null;
       deleteTxnRow(this.getAttribute('data-trow')||this.getAttribute('data-del'));
+      if(editing) returnFocus('sheet-edit');
     }; });
     app.querySelectorAll('[data-dbulk]').forEach(function(b){ b.onclick=function(){
       var k=this.getAttribute('data-dbulk'), list=pendingTxns().filter(function(t){ return dayKeyOf(t)===k; });
@@ -3848,8 +3945,8 @@
     }; });
     app.querySelectorAll('[data-add]').forEach(function(b){ b.onclick=function(){ openAddModal(null); }; });
     app.querySelectorAll('[data-settings]').forEach(function(b){ b.onclick=openSettingsModal; });
-    app.querySelectorAll('[data-hretry]').forEach(function(b){ b.onclick=function(e){ e.stopPropagation(); loadHistory(); render(); }; });
-    app.querySelectorAll('[data-loadretry]').forEach(function(b){ b.onclick=loadFirst; });
+    app.querySelectorAll('[data-hretry]').forEach(function(b){ b.onclick=function(e){ e.stopPropagation(); loadHistory(); render(); if(searchOnTop()) focusOn(null); }; });
+    app.querySelectorAll('[data-loadretry]').forEach(function(b){ b.onclick=function(){ loadFirst(); if(searchOnTop()) focusOn(null); }; });
   }
   // ---------- boot: fetch real data, then render ----------
   /** Adopt a server list and report whether anything the page renders actually changed, so a
@@ -3919,12 +4016,14 @@
     document.getElementById('app').innerHTML='<div class="error">載入失敗:'+esc(FIRST_LOAD.error)+'<br><br><button type="button" class="retry" id="boot-retry">重試</button></div>';
     var again=document.getElementById('boot-retry'); if(again) again.onclick=loadFirst;
   }
-  // Esc closes the topmost sheet. A field, Settings or the month picker that used the key prevented it.
+  // Esc closes the topmost sheet, search last: there it clears the text first. A field, Settings or the month picker that used the key prevented it.
   function sheetEscape(e){
     if(e.key!=='Escape'||e.defaultPrevented||isImeKeyEvent(e)) return;
     if(addSheetOpen()) closeAddModal();
-    else if(openEdit) closeEditor();
+    else if(editorOpen()) closeEditor();
     else if(openHeatDay||openList) closeList();
+    // Some input methods mark no key event, only the composition around it.
+    else if(state.search){ if(searchComposing) return; if(state.q) clearSearch(); else closeSearch(); }
     else return;
     e.preventDefault();
   }
