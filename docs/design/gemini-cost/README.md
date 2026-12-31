@@ -17,11 +17,21 @@ working mock (they need the design canvas to run, so read them as markup). All d
 - 清除對話 empties 這次對話 and leaves the month total as it is.
 - While a question is out, the total does not change.
 
-## Not in the mock
+## Rare states: `screens/04-phone-states.png`
 
-- The month total could not be read: `本月花費暫時讀不到`, never `NT$0`. The questions still work.
-- Nothing asked this month: `本月還沒有提問`. No earlier month: leave 過去幾個月 out. Empty conversation: leave 這次對話 out.
-- A reply whose usage is missing: `這題的花費無法估算`.
+Approved by the owner on 2026-12-31, after the rest.
+
+| State | Text |
+|---|---|
+| Nothing asked this month | `本月還沒有提問` |
+| Total above zero and below one cent | `本月不到 NT$0.01 · 1 題` |
+| The total could not be read | `本月花費暫時讀不到`, never `NT$0`; questions still work |
+| Asked, but no reply had usable usage | `本月花費無法估算` |
+| One reply without usable usage | `這題的花費無法估算`; in the sheet `無法估算` |
+| One earlier month could not be read | `暫時讀不到` in its row |
+| A month of another year | `2026 年 12 月` |
+
+No earlier month: leave 過去幾個月 out. Empty conversation: leave 這次對話 out.
 
 ## Simplified in the mock, unchanged in the product
 
