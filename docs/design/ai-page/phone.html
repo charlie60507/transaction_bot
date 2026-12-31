@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI page, phone mock (390 x 844)</title>
+<!-- Approved design mock (synthetic data). Spec: README.md in this folder. Markup: #tpl. Behaviour: class Component. -->
+<style>
+body{margin:0;background:#121418}
+a{color:#a9bae4}a:hover{color:#c9d5f2}
+button:focus-visible,input:focus-visible{outline:2px solid #a9bae4;outline-offset:2px}
+button:active{filter:brightness(1.15)}
+input::placeholder{color:#a3a8b4}
+@keyframes up{from{transform:translateY(100%)}}
+@keyframes rise{from{transform:translateY(16px);opacity:0}}
+@keyframes fade{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#root{display:grid;justify-content:center}
+@keyframes pulse{from{opacity:1}to{opacity:.45}}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<template id="tpl">
+<div style="position: relative; width: 390px; height: 844px; overflow: hidden; background: #121418; color: #e6e8ec; font-family: system-ui, -apple-system, 'PingFang TC', 'Noto Sans TC', sans-serif; line-height: 1.45">
+<div id="mainScroll" style="position: absolute; inset: 0 0 88px; overflow-y: auto; padding: 48px 16px 24px; box-sizing: border-box; scrollbar-width: none">
+<header style="display: flex; align-items: center; justify-content: space-between; min-height: 52px; margin-bottom: 10px; padding: 0 4px"><div><h1 style="margin: 0; font-size: 24px; line-height: 1.2; font-weight: 700; letter-spacing: -.01em">{{title}}</h1><div style="font-size: 13px; color: #a3a8b4">{{sync}}</div></div><div style="display: flex; align-items: center; margin-right: -8px"><button type="button" id="findBtn" aria-label="搜尋交易" title="搜尋交易" onClick="{{openFind}}" style="border: 0; font: inherit; color: inherit; cursor: pointer; flex: none; width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; background: none; color: #a3a8b4"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16.2 16.2 20.5 20.5"></path></svg></button><button type="button" aria-label="開啟試算表" title="開啟試算表" onClick="{{noSheet}}" style="border: 0; font: inherit; color: inherit; cursor: pointer; flex: none; width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; background: none; color: #a3a8b4"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM3 9h18M3 15h18M9 3v18M15 3v18"></path></svg></button><button type="button" aria-label="設定" title="設定" onClick="{{noSet}}" style="border: 0; font: inherit; color: inherit; cursor: pointer; flex: none; width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; background: none; color: #a3a8b4"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM10.3 3.5h3.4l.5 2.4 1.7 1 2.3-.8 1.7 3-1.8 1.6v2.6l1.8 1.6-1.7 3-2.3-.8-1.7 1-.5 2.4h-3.4l-.5-2.4-1.7-1-2.3.8-1.7-3 1.8-1.6v-2.6L4.1 9.1l1.7-3 2.3.8 1.7-1z"></path></svg></button></div></header>
+<sc-if value="{{isHome}}" hint-placeholder-val="{{ true }}"><div style="display: flex; flex-direction: column; gap: 24px"><button type="button" onClick="{{goNow}}" aria-label="查看本月總覽" style="border: 0; font: inherit; color: inherit; cursor: pointer; display: block; width: 100%; text-align: left; padding: 20px 20px 16px; border-radius: 24px; background: #191c22; box-shadow: inset 0 1px 0 rgba(255,255,255,.05), 0 10px 30px rgba(0,0,0,.28)">
+<span style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px"><span style="font-size: 14px; color: #a3a8b4">12 月日常支出</span><span style="font-size: 13px; color: #a3a8b4">今天 ${{today}}</span></span>
+<span style="display: block; margin-top: 4px; font-size: 44px; line-height: 1.15; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums">${{total}}</span>
+<span style="display: block; margin-top: 4px; font-size: 14px; color: #c5c9d2">{{compare}}</span>
+<span aria-hidden="true" style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-top: 14px"><sc-for list="{{week}}" as="w" hint-placeholder-count="7"><span style="text-align: center; font-size: 12px; line-height: 16px; color: #a3a8b4">{{w.n}}</span></sc-for><sc-for list="{{homeCells}}" as="c" hint-placeholder-count="33"><span style="visibility: {{c.vis}}; height: 25px; border-radius: 7px; display: grid; place-items: center; background: {{c.bg}}; color: {{c.tc}}; box-shadow: {{c.ring}}; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; transition: background .3s">{{c.d}}</span></sc-for></span>
+</button><section aria-label="待記帳">
+<div style="display: flex; align-items: center; gap: 8px; padding: 0 4px 4px"><h2 style="margin: 0; font-size: 20px; font-weight: 700">待記帳</h2><span style="font-size: 15px; color: #a3a8b4; font-variant-numeric: tabular-nums">{{count}}</span><button type="button" onClick="{{openRecent}}" style="border: 0; font: inherit; color: inherit; cursor: pointer; margin-left: auto; min-height: 44px; padding: 0 0 0 12px; background: none; color: #a9bae4; font-size: 14px; font-weight: 600">最近記過的</button></div><div style="padding: 0 4px; font-size: 13px; color: #a3a8b4">{{pendNote}}</div>
+<sc-for list="{{days}}" as="g" hint-placeholder-count="2"><div style="margin-top: 8px">
+<div style="display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 4px"><h3 style="margin: 0; font-size: 14px; font-weight: 500; color: #a3a8b4">{{g.label}}</h3><sc-if value="{{g.many}}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{g.all}}" style="border: 0; font: inherit; color: inherit; cursor: pointer; min-height: 44px; padding: 0 6px; background: none; color: #a9bae4; font-size: 14px; font-weight: 600">整天記帳</button></sc-if></div>
+<div style="border-radius: 20px; background: #191c22; overflow: hidden"><sc-for list="{{g.rows}}" as="t" hint-placeholder-count="2"><div style="display: flex; align-items: center; min-height: 66px; padding-right: 8px; opacity: {{t.op}}; transform: {{t.tr}}; transition: opacity .22s, transform .22s">
+<button type="button" onClick="{{t.open}}" style="border: 0; font: inherit; color: inherit; cursor: pointer; flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 10px 6px 10px 14px; background: none; text-align: left">
+<span style="flex: none; width: 42px; height: 42px; border-radius: 13px; display: grid; place-items: center; color: {{t.c}}; background: {{t.bg}}"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{t.d}}"></path></svg></span>
+<span style="flex: 1; min-width: 0"><span style="display: block; font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{t.mer}}</span><span style="display: block; font-size: 13px; color: {{t.mc}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{t.meta}}</span></span>
+<span style="flex: none; font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums">{{t.amtText}}</span>
+</button>
+<button type="button" onClick="{{t.post}}" aria-label="{{t.postLabel}}" style="border: 0; font: inherit; color: inherit; cursor: pointer; flex: none; width: 48px; height: 48px; display: grid; place-items: center; background: none"><span style="width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; box-sizing: border-box; border: 1.5px solid {{t.rb}}; background: {{t.rf}}; color: {{t.rc}}; transition: background .15s"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span></button>
+</div></sc-for></div>
+</div></sc-for>
+<sc-if value="{{empty}}" hint-placeholder-val="{{false}}"><div style="margin-top: 12px; padding: 36px 20px; border-radius: 20px; background: #191c22; text-align: center"><span style="display: inline-grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: #263830; color: #8fc4a8"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span><p style="margin: 12px 0 0; font-size: 17px; font-weight: 600">全部記完了</p><p style="margin: 2px 0 0; font-size: 14px; color: #a3a8b4">新的刷卡通知會出現在這裡</p></div></sc-if>
+</section></div></sc-if>
+<sc-if value="{{hasPeriod}}" hint-placeholder-val="{{false}}"><div><div style="display: flex; align-items: center; gap: 8px; max-width: 520px; margin-bottom: 16px"><div role="group" aria-label="期間" style="flex: none; display: flex; gap: 2px; padding: 3px; border-radius: 16px; background: #191c22"><sc-for list="{{levels}}" as="l" hint-placeholder-count="2"><button type="button" onClick="{{l.pick}}" aria-pressed="{{l.on}}" style="border: 0; font: inherit; color: inherit; cursor: pointer; min-width: 44px; min-height: 44px; border-radius: 13px; background: {{l.bg}}; color: {{l.tc}}; font-size: 15px; font-weight: 600">{{l.name}}</button></sc-for></div><button type="button" onClick="{{prev}}" aria-label="上一個期間" disabled="{{noPrev}}" style="border: 0; font: inherit; color: inherit; cursor: pointer; flex: none; width: 46px; height: 46px; border-radius: 15px; display: grid; place-items: center; background: #222630; opacity: {{opPrev}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button><div aria-live="polite" style="flex: 1; text-align: center; font-size: 17px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums">{{period}}</div><button type="button" onClick="{{next}}" aria-label="下一個期間" disabled="{{noNext}}" style="border: 0; font: inherit; color: inherit; cursor: pointer; flex: none; width: 46px; height: 46px; border-radius: 15px; display: grid; place-items: center; background: #222630; opacity: {{opNext}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg></button></div>
+<sc-if value="{{away}}" hint-placeholder-val="{{false}}"><button type="button" onClick="{{back}}" style="border: 0; font: inherit; color: inherit; cursor: pointer; min-height: 44px; margin: -10px 0 6px; padding: 0 4px; background: none; color: #a9bae4; font-size: 15px; font-weight: 600">回到這個月</button></sc-if></div></sc-if><sc-if value="{{isOver}}" hint-placeholder-val="{{false}}"><div style="display: flex; flex-direction: column; gap: 20px"><div><div style="margin-bottom: 20px; padding: 18px 20px 8px; border-radius: 24px; background: #191c22"><div style="font-size: 14px; color: #a3a8b4">日常支出</div><div style="font-size: 38px; line-height: 1.2; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums">{{selTotal}}</div><div style="margin-top: 2px; font-size: 15px; color: #c5c9d2">{{selNote}}</div><sc-if value="{{hasNotes}}" hint-placeholder-val="{{ true }}"><div style="margin-top: 2px; font-size: 13px; color: #a3a8b4">{{notes}}</div></sc-if><button type="button" onClick="{{openIncome}}" aria-label="收入來源" style="border: 0; font: inherit; color: inherit; cursor: pointer; width: 100%; margin-top: 12px; padding: 10px 0; min-height: 60px; background: none; border-top: 1px solid #2b303a; display: flex; align-items: center; gap: 8px; text-align: left; font-variant-numeric: tabular-nums"><span style="flex: 1 1 auto"><span style="display: block; font-size: 13px; color: #a3a8b4">收入</span><span style="display: block; font-size: 15px; font-weight: 600; white-space: nowrap">{{income}}</span></span><span style="flex: 1 1 auto"><span style="display: block; font-size: 13px; color: #a3a8b4">結餘</span><span style="display: block; font-size: 15px; font-weight: 600; white-space: nowrap">{{left}}</span></span><span style="flex: 1 1 auto"><span style="display: block; font-size: 13px; color: #a3a8b4">儲蓄率</span><span style="display: block; font-size: 15px; font-weight: 600; white-space: nowrap">{{rate}}</span></span><span style="flex: none; color: #a3a8b4"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg></span></button></div><div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 24px; align-items: start"><div><sc-if value="{{isMonth}}" hint-placeholder-val="{{ true }}"><div><h2 style="margin: 0 0 12px; font-size: 20px">哪幾天花得多</h2><div style="padding: 14px 12px 16px; border-radius: 24px; background: #191c22"><div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px"><sc-for list="{{week}}" as="w" hint-placeholder-count="7"><div style="text-align: center; font-size: 13px; color: #a3a8b4">{{w.n}}</div></sc-for><sc-for list="{{cells}}" as="c" hint-placeholder-count="33"><button type="button" onClick="{{c.open}}" aria-label="{{c.label}}" style="border: 0; font: inherit; color: inherit; cursor: pointer; visibility: {{c.vis}}; position: relative; min-width: 0; height: 48px; padding: 0; border-radius: 11px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: {{c.bg}}; color: {{c.tc}}; box-shadow: {{c.ring}}; line-height: 1.2; font-variant-numeric: tabular-nums; transition: background .3s"><span style="font-size: 15px; font-weight: 700">{{c.d}}</span><span style="font-size: 12px">{{c.a}}</span><sc-if value="{{c.dot}}" hint-placeholder-val="{{false}}"><span style="width: 5px; height: 5px; margin-top: 3px; border-radius: 50%; background: #8fc4a8"></span></sc-if></button></sc-for></div><div style="display: flex; align-items: center; gap: 5px; margin-top: 12px; font-size: 13px; color: #a3a8b4"><span>少</span><sc-for list="{{legend}}" as="k" hint-placeholder-count="4"><span style="width: 18px; height: 12px; border-radius: 4px; background: {{k.bg}}"></span></sc-for><span>多</span><span style="margin-left: auto">平常一天 {{avgDay}}</span></div><div style="display: flex; justify-content: space-between; gap: 12px; margin-top: 14px"><div style="min-width: 0"><div style="font-size: 13px; color: #a3a8b4">最高</div><div style="font-size: 15px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums">{{peak}}</div></div><div style="min-width: 0"><div style="font-size: 13px; color: #a3a8b4">有消費</div><div style="font-size: 15px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums">{{spentDays}}</div></div><div style="min-width: 0"><div style="font-size: 13px; color: #a3a8b4">每天平均</div><div style="font-size: 15px; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums">{{perDay}}</div></div></div></div></div></sc-if>
+<sc-if value="{{isYear}}" hint-placeholder-val="{{false}}"><div><div style="display: flex; align-items: center; justify-content: space-between; margin: -8px 0 4px"><h2 style="margin: 0; font-size: 20px">每個月花在哪裡</h2><button type="button" role="switch" aria-checked="{{withPrj}}" onClick="{{togglePrj}}" style="border: 0; font: inherit; color: inherit; cursor: pointer; flex: none; min-height: 44px; padding: 0 0 0 10px; background: none; display: flex; align-items: center; gap: 8px; font-size: 14px; color: #c5c9d2">含專案<span style="width: 40px; height: 24px; padding: 3px; box-sizing: border-box; border-radius: 12px; background: {{swBg}}; transition: background .2s"><span style="display: block; width: 18px; height: 18px; border-radius: 50%; background: {{swDot}}; transform: {{swX}}; transition: transform .2s"></span></span></button></div><div style="padding: 20px 10px 12px; border-radius: 24px; background: #191c22"><div style="position: relative; display: flex; align-items: flex-end; gap: 2px; height: 226px; padding-left: 38px"><sc-for list="{{yTicks}}" as="k" hint-placeholder-count="5"><div aria-hidden="true" style="position: absolute; left: 0; right: 0; bottom: {{k.at}}; height: 0; border-top: 1px solid {{k.c}}; pointer-events: none"><span style="position: absolute; left: 0; top: -9px; width: 34px; padding-right: 6px; box-sizing: border-box; background: #191c22; text-align: right; font-size: 12px; line-height: 18px; color: #a3a8b4; white-space: nowrap; font-variant-numeric: tabular-nums">{{k.t}}</span></div></sc-for><sc-for list="{{inYear}}" as="m" hint-placeholder-count="12"><button type="button" onClick="{{m.pick}}" aria-label="{{m.label}}" aria-pressed="{{m.on}}" style="border: 0; font: inherit; color: inherit; cursor: pointer; opacity: {{m.op}}; transition: opacity .2s; flex: 1; min-width: 0; position: relative; height: 100%; padding: 0 2px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px; background: none"><span style="width: 100%; max-width: 40px; border-radius: 6px; overflow: hidden; display: flex; flex-direction: column"><sc-for list="{{m.segs}}" as="g" hint-placeholder-count="6"><span style="display: block; box-sizing: border-box; height: {{g.h}}; border-top: 2px solid #191c22; background: {{g.c}}"></span></sc-for></span><span style="font-size: 13px; line-height: 20px; font-weight: {{m.fw}}; color: {{m.tc}}">{{m.n}}</span></button></sc-for></div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 14px 8px 0; font-size: 13px; color: #c5c9d2"><sc-for list="{{keys2}}" as="k" hint-placeholder-count="7"><span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 3px; background: {{k.c}}"></span>{{k.n}}</span></sc-for></div>
+<sc-if value="{{onePicked}}" hint-placeholder-val="{{false}}"><div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 14px 8px 0; padding-top: 12px; border-top: 1px solid #2b303a"><span style="font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums">{{oneText}}</span><button type="button" onClick="{{seeMonth}}" style="border: 0; font: inherit; color: inherit; cursor: pointer; min-height: 44px; padding: 0 16px; border-radius: 15px; background: #343b4d; font-size: 15px; font-weight: 600">看每天</button></div></sc-if></div></div></sc-if></div><div><h2 style="margin: 0 0 12px; font-size: 20px">{{catTitle}} <span style="font-size: 13px; font-weight: 400; color: #a3a8b4">{{catNote}}</span></h2><div style="border-radius: 20px; background: #191c22; padding: 6px 0; overflow: hidden"><sc-for list="{{over}}" as="o" hint-placeholder-count="6"><button type="button" onClick="{{o.open}}" style="border: 0; font: inherit; color: inherit; cursor: pointer; width: 100%; padding: 0 16px; background: none; text-align: left; display: flex; align-items: center; gap: 12px; min-height: 62px"><span style="flex: none; width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; color: {{o.c}}; background: {{o.bg}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{o.d}}"></path></svg></span><span style="flex: 1; min-width: 0"><span style="display: flex; gap: 8px; align-items: baseline; font-size: 15px; font-weight: 600"><span>{{o.name}}</span><span style="flex: 1; font-size: 13px; font-weight: 400; color: {{o.tagc}}">{{o.tag}}</span><span style="font-variant-numeric: tabular-nums">{{o.amt}}</span></span><span style="display: block; position: relative; height: 6px; margin-top: 7px; border-radius: 3px; background: #2b303a"><span style="position: absolute; left: {{o.mark}}; top: -3px; width: 2px; height: 12px; margin-left: -1px; border-radius: 1px; background: #e6e8ec; visibility: {{o.mv}}"></span><span style="display: block; width: {{o.w}}; height: 6px; border-radius: 3px; background: {{o.c}}"></span></span></span></button></sc-for></div></div>
+<sc-if value="{{hasProject}}" hint-placeholder-val="{{ true }}"><div><h2 style="margin: 0 0 12px; font-size: 20px">專案 <span style="font-size: 13px; font-weight: 400; color: #a3a8b4">不算在日常支出</span></h2><div style="border-radius: 20px; background: #191c22; overflow: hidden"><button type="button" onClick="{{openProject}}" style="border: 0; font: inherit; color: inherit; cursor: pointer; width: 100%; min-height: 68px; padding: 0 16px; background: none; display: flex; align-items: center; gap: 12px; text-align: left"><span style="flex: none; width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; color: {{prjLook.c}}; background: {{prjLook.bg}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{prjLook.d}}"></path></svg></span><span style="flex: 1; min-width: 0"><span style="display: block; font-size: 16px; font-weight: 600">{{prjName}}</span><span style="display: block; font-size: 13px; color: #a3a8b4">{{prjRun}}</span></span><span style="font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums">{{prjAmt}}</span></button><div style="display: flex; justify-content: space-between; margin: 0 16px; padding: 12px 0 14px; border-top: 1px solid #2b303a; font-size: 15px"><span style="color: #a3a8b4">日常加專案</span><span style="font-weight: 600; font-variant-numeric: tabular-nums">{{flow}}</span></div></div></div></sc-if></div></div></div></sc-if><sc-if value="{{isTrend}}" hint-placeholder-val="{{false}}"><div><div style="display: flex; align-items: center; justify-content: space-between; margin: -8px 0 4px"><h2 style="margin: 0; font-size: 20px">{{trendTitle}}</h2><button type="button" role="switch" aria-checked="{{withPrj}}" onClick="{{togglePrj}}" style="border: 0; font: inherit; color: inherit; cursor: pointer; flex: none; min-height: 44px; padding: 0 0 0 10px; background: none; display: flex; align-items: center; gap: 8px; font-size: 14px; color: #c5c9d2">含專案<span style="width: 40px; height: 24px; padding: 3px; box-sizing: border-box; border-radius: 12px; background: {{swBg}}; transition: background .2s"><span style="display: block; width: 18px; height: 18px; border-radius: 50%; background: {{swDot}}; transform: {{swX}}; transition: transform .2s"></span></span></button></div><div style="border-radius: 24px; background: #191c22; padding: 20px 10px 12px"><div style="position: relative; display: flex; align-items: flex-end; gap: 2px; height: 236px; padding-left: 38px"><sc-for list="{{tTicks}}" as="k" hint-placeholder-count="5"><div aria-hidden="true" style="position: absolute; left: 0; right: 0; bottom: {{k.at}}; height: 0; border-top: 1px solid {{k.c}}; pointer-events: none"><span style="position: absolute; left: 0; top: -9px; width: 34px; padding-right: 6px; box-sizing: border-box; background: #191c22; text-align: right; font-size: 12px; line-height: 18px; color: #a3a8b4; white-space: nowrap; font-variant-numeric: tabular-nums">{{k.t}}</span></div></sc-for><sc-if value="{{hasLine}}" hint-placeholder-val="{{ true }}"><div aria-hidden="true" style="position: absolute; left: 38px; right: 0; bottom: {{lineAt}}; border-top: 2px dashed #e6e8ec; opacity: .75; pointer-events: none"></div></sc-if><sc-for list="{{months}}" as="m" hint-placeholder-count="12"><button type="button" onClick="{{m.pick}}" aria-label="{{m.label}}" aria-pressed="{{m.on}}" style="border: 0; font: inherit; color: inherit; cursor: pointer; flex: 1; min-width: 0; position: relative; height: 100%; padding: 0 2px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px; background: none"><span style="width: 100%; max-width: 72px; border-radius: 6px; overflow: hidden"><span style="display: block; height: {{m.ph}}; background: {{keyPrj}}; opacity: {{m.po}}; transition: height .3s cubic-bezier(.2,.8,.2,1)"></span><span style="display: block; height: {{m.h}}; background: {{m.c}}; transition: height .3s cubic-bezier(.2,.8,.2,1)"></span></span><span style="font-size: 13px; line-height: 20px; font-weight: {{m.fw}}; color: {{m.tc}}">{{m.n}}</span></button></sc-for></div><sc-if value="{{hasLine}}" hint-placeholder-val="{{ true }}"><div style="margin: 10px 8px 0; font-size: 13px; color: #a3a8b4">{{lineText}}</div></sc-if><sc-if value="{{showKeys}}" hint-placeholder-val="{{false}}"><div style="display: flex; gap: 14px; margin: 8px 8px 0; font-size: 13px; color: #c5c9d2"><sc-for list="{{trendKeys}}" as="k" hint-placeholder-count="2"><span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 3px; background: {{k.c}}"></span>{{k.n}}</span></sc-for></div></sc-if></div>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; padding: 14px 14px 14px 20px; border-radius: 24px; background: #191c22"><div style="min-width: 0"><div style="font-size: 14px; color: #a3a8b4">{{period}}</div><div style="font-size: 26px; line-height: 1.25; font-weight: 700; font-variant-numeric: tabular-nums">{{cardTotal}}</div><div style="font-size: 14px; color: #c5c9d2">{{cardNote}}</div></div><button type="button" onClick="{{goOver}}" style="border: 0; font: inherit; color: inherit; cursor: pointer; flex: none; min-height: 46px; padding: 0 18px; border-radius: 16px; background: #343b4d; font-size: 15px; font-weight: 600">看類別</button></div>
+<button type="button" onClick="{{toggleMore}}" aria-expanded="{{moreOn}}" style="border: 0; font: inherit; color: inherit; cursor: pointer; width: 100%; min-height: 48px; margin-top: 6px; background: none; color: #a9bae4; font-size: 15px; font-weight: 600">{{moreText}}</button>
+<sc-if value="{{more}}" hint-placeholder-val="{{false}}"><div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 16px; align-items: start"><div style="padding: 6px 20px; border-radius: 20px; background: #191c22"><sc-for list="{{moreRows}}" as="x" hint-placeholder-count="4"><div style="display: flex; justify-content: space-between; align-items: center; min-height: 44px; font-size: 15px"><span style="color: #a3a8b4">{{x.k}}</span><span style="font-weight: 600; font-variant-numeric: tabular-nums">{{x.v}}</span></div></sc-for></div><div style="padding: 12px 20px 6px; border-radius: 20px; background: #191c22"><div style="font-size: 15px; font-weight: 700">花最多的店家</div><sc-for list="{{topShops}}" as="x" hint-placeholder-count="5"><div style="display: flex; justify-content: space-between; align-items: center; min-height: 40px; font-size: 15px"><span>{{x.k}}</span><span style="font-weight: 600; font-variant-numeric: tabular-nums">{{x.v}}</span></div></sc-for></div></div></sc-if></div></sc-if><sc-if value="{{isAi}}" hint-placeholder-val="{{false}}"><div style="display: flex; flex-direction: column; gap: 24px; padding-bottom: 64px"><section aria-label="每週消費回顧" style="padding: 18px 20px 8px; border-radius: 24px; background: #191c22"><div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 14px; color: #a3a8b4"><h2 style="margin: 0; font-size: 14px; font-weight: 500">每週消費回顧</h2><span style="font-size: 13px">12/21 ～ 12/27</span></div><p style="margin: 6px 0 0; font-size: 21px; line-height: 1.35; font-weight: 700">本週娛樂支出有明顯變化</p><div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; margin-top: 16px"><div><div style="font-size: 13px; color: #a3a8b4">本週日常</div><div style="font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums">$7,310</div></div><div><div style="font-size: 13px; color: #a3a8b4">本月至今</div><div style="font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums">$26,370</div></div><div><div style="font-size: 13px; color: #a3a8b4">月底推估</div><div style="font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums">$30,277</div></div><div><div style="font-size: 13px; color: #a3a8b4">平常一個月</div><div style="font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums">$31,420</div></div></div><button type="button" onClick="{{openWeek}}" style="border: 0; font: inherit; color: inherit; cursor: pointer; width: 100%; min-height: 56px; margin-top: 14px; padding: 8px 0; border-top: 1px solid #2b303a; background: none; display: flex; align-items: center; gap: 10px; text-align: left"><span style="flex: 1; font-size: 15px; color: #c5c9d2">娛樂本週 $2,457，主要來自 KTV</span><span style="color: #a3a8b4; display: grid"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg></span></button><div style="padding: 0 0 10px; font-size: 13px; color: #a3a8b4">和週一早上 LINE 收到的是同一份，算到 12/27</div></section><sc-if value="{{noTalk}}" hint-placeholder-val="{{true}}"><div><h2 style="margin: 0 0 8px; padding: 0 4px; font-size: 20px">問問你的帳</h2><div style="border-radius: 20px; background: {{askBg}}; overflow: hidden"><sc-for list="{{ideas}}" as="i" hint-placeholder-count="4"><button type="button" onClick="{{i.ask}}" style="border: 0; font: inherit; color: inherit; cursor: pointer; width: 100%; min-height: 52px; padding: 0 16px; background: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; font-size: 16px"><span>{{i.t}}</span><span style="color: #a3a8b4; display: grid"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg></span></button></sc-for></div></div></sc-if><sc-if value="{{hasTalk}}" hint-placeholder-val="{{false}}"><div style="display: flex; flex-direction: column; gap: 14px"><div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: -8px; padding: 0 4px"><h2 style="margin: 0; font-size: 20px">問問你的帳</h2><button type="button" onClick="{{clearTalk}}" style="border: 0; font: inherit; color: inherit; cursor: pointer; min-height: 44px; padding: 0 0 0 12px; background: none; color: #a9bae4; font-size: 14px; font-weight: 600">清除對話</button></div><sc-for list="{{talk}}" as="m" hint-placeholder-count="1"><div style="display: flex; flex-direction: column; gap: 10px"><div style="align-self: flex-end; max-width: 82%; padding: 10px 16px; border-radius: 20px 20px 6px 20px; background: #343b4d; font-size: 16px; overflow-wrap: anywhere">{{m.q}}</div><div aria-live="polite" style="display: flex; gap: 10px; align-items: flex-start"><span style="flex: none; width: 32px; height: 32px; border-radius: 11px; display: grid; place-items: center; background: #343b4d; color: #c3d0f0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4.5l1.7 4.8 4.8 1.7-4.8 1.7L11 17.5l-1.7-4.8L4.5 11l4.8-1.7zM18.5 15.5v5M16 18h5"></path></svg></span><div style="flex: 1; min-width: 0; padding-top: 4px"><sc-if value="{{m.wait}}" hint-placeholder-val="{{false}}"><div style="font-size: 16px; color: #a3a8b4; animation: pulse 1.1s infinite alternate">正在看你的帳…</div></sc-if><sc-if value="{{m.done}}" hint-placeholder-val="{{true}}"><div><p style="margin: 0; font-size: 16px; line-height: 1.55">{{m.text}}</p><sc-if value="{{m.hasBars}}" hint-placeholder-val="{{false}}"><div style="display: flex; flex-direction: column; gap: 10px; margin-top: 12px"><sc-for list="{{m.bars}}" as="b" hint-placeholder-count="3"><div><div style="display: flex; justify-content: space-between; gap: 12px; font-size: 14px"><span style="min-width: 0; color: #c5c9d2">{{b.k}}</span><span style="flex: none; font-weight: 600; font-variant-numeric: tabular-nums">{{b.v}}</span></div><div style="height: 6px; margin-top: 4px; border-radius: 3px; background: #2b303a"><div style="width: {{b.w}}; height: 6px; border-radius: 3px; background: {{b.c}}"></div></div></div></sc-for></div></sc-if><sc-if value="{{m.hasIds}}" hint-placeholder-val="{{false}}"><button type="button" onClick="{{m.open}}" style="border: 0; font: inherit; color: inherit; cursor: pointer; min-height: 44px; margin-top: 10px; padding: 0 16px; border-radius: 15px; background: #222630; color: #a9bae4; font-size: 14px; font-weight: 600">{{m.openText}}</button></sc-if></div></sc-if></div></div></div></sc-for><sc-if value="{{hasNext}}" hint-placeholder-val="{{false}}"><div style="display: flex; flex-wrap: wrap; gap: 8px; padding-left: 42px"><sc-for list="{{next}}" as="i" hint-placeholder-count="2"><button type="button" onClick="{{i.ask}}" style="border: 0; font: inherit; color: inherit; cursor: pointer; min-height: 44px; padding: 0 16px; border-radius: 22px; background: none; box-shadow: inset 0 0 0 1px #3a4152; color: #c5c9d2; font-size: 14px">{{i.t}}</button></sc-for></div></sc-if></div></sc-if></div></sc-if>
+</div>
+<sc-if value="{{isAi}}" hint-placeholder-val="{{false}}"><div style="position: absolute; left: 0; right: 0; bottom: 88px; padding: 8px 16px 12px; background: #121418"><form onSubmit="{{send}}" style="display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 18px; border-radius: 26px; background: #222630"><input id="ask" aria-label="問你的帳" placeholder="例如：上個月吃飯花了多少？" autocomplete="off" enterkeyhint="send" value="{{askText}}" onInput="{{setAsk}}" style="flex: 1; min-width: 0; height: 44px; padding: 0; border: 0; background: none; color: #e6e8ec; font: inherit; font-size: 16px; outline: none"><button type="submit" aria-label="送出問題" style="border: 0; font: inherit; color: inherit; cursor: pointer; flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: {{sendBg}}; color: {{sendFg}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5.5M6 11l6-6 6 6"></path></svg></button></form></div></sc-if><nav aria-label="主要頁面" style="position: absolute; left: 0; right: 0; bottom: 0; height: 88px; box-sizing: border-box; padding: 8px 10px 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: start; background: #191c22; border-top: 1px solid #2b303a"><button type="button" onClick="{{goHome}}" aria-pressed="{{isHome}}" style="border: 0; font: inherit; color: inherit; cursor: pointer; min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; background: none; color: {{ncHome}}; font-size: 12px; font-weight: 600"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h12V9.5"></path></svg><span>首頁</span></button><button type="button" onClick="{{goOver}}" aria-pressed="{{isOver}}" style="border: 0; font: inherit; color: inherit; cursor: pointer; min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; background: none; color: {{ncOver}}; font-size: 12px; font-weight: 600"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 1 0 8.5 8.5H12zM15.5 3.8a8.5 8.5 0 0 1 4.7 4.7h-4.7z"></path></svg><span>總覽</span></button><button type="button" onClick="{{openAdd}}" aria-label="新增交易" style="border: 0; font: inherit; color: inherit; cursor: pointer; justify-self: center; width: 58px; height: 58px; margin-top: -4px; border-radius: 20px; display: grid; place-items: center; background: #a9bae4; color: #12151c; box-shadow: 0 8px 20px rgba(0,0,0,.4)"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button><button type="button" onClick="{{goTrend}}" aria-pressed="{{isTrend}}" style="border: 0; font: inherit; color: inherit; cursor: pointer; min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; background: none; color: {{ncTrend}}; font-size: 12px; font-weight: 600"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20v-7M12 20V5M19 20v-10"></path></svg><span>趨勢</span></button><button type="button" onClick="{{goAi}}" aria-pressed="{{isAi}}" style="border: 0; font: inherit; color: inherit; cursor: pointer; min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; background: none; color: {{ncAi}}; font-size: 12px; font-weight: 600"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4.5l1.7 4.8 4.8 1.7-4.8 1.7L11 17.5l-1.7-4.8L4.5 11l4.8-1.7zM18.5 15.5v5M16 18h5"></path></svg><span>AI</span></button></nav>
+<sc-if value="{{finding}}" hint-placeholder-val="{{false}}"><div role="dialog" aria-label="搜尋交易" style="position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; background: #121418; animation: fade .16s"><div style="flex: none; width: 100%; max-width: 760px; margin: 0 auto; box-sizing: border-box; display: flex; align-items: center; gap: 4px; padding: 48px 16px 10px 6px"><button type="button" aria-label="關閉搜尋" onClick="{{closeFind}}" style="border: 0; font: inherit; color: inherit; cursor: pointer; flex: none; width: 44px; height: 50px; display: grid; place-items: center; background: none; color: #c5c9d2"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button><div style="flex: 1; min-width: 0; position: relative"><input id="q" aria-label="搜尋交易" placeholder="店家、類別或金額" autocomplete="off" enterkeyhint="search" value="{{q}}" onInput="{{setQ}}" onKeyDown="{{keyQ}}" style="box-sizing: border-box; width: 100%; height: 50px; padding: 0 48px 0 18px; border: 0; border-radius: 16px; background: #222630; color: #e6e8ec; font: inherit; font-size: 16px"><sc-if value="{{hasQ}}" hint-placeholder-val="{{false}}"><button type="button" aria-label="清除搜尋" onClick="{{clearQ}}" style="border: 0; font: inherit; color: inherit; cursor: pointer; position: absolute; right: 3px; top: 3px; width: 44px; height: 44px; display: grid; place-items: center; background: none; color: #a3a8b4"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button></sc-if></div></div><div style="flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none"><div style="max-width: 760px; margin: 0 auto; box-sizing: border-box; padding: 4px 16px 32px"><div role="status" style="padding: 4px 4px 10px; font-size: 13px; color: #a3a8b4">{{hitNote}}</div><div style="border-radius: 20px; background: #191c22; overflow: hidden"><sc-for list="{{hits}}" as="t" hint-placeholder-count="6"><button type="button" onClick="{{t.open}}" style="border: 0; font: inherit; color: inherit; cursor: pointer; width: 100%; display: flex; align-items: center; gap: 12px; min-height: 66px; padding: 0 16px 0 14px; background: none; text-align: left"><span style="flex: none; width: 42px; height: 42px; border-radius: 13px; display: grid; place-items: center; color: {{t.c}}; background: {{t.bg}}"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{t.d}}"></path></svg></span><span style="flex: 1; min-width: 0"><span style="display: block; font-size: 16px; font-weight: 600">{{t.mer}}</span><span style="display: block; font-size: 13px; color: #a3a8b4">{{t.sub}}</span></span><span style="flex: none; text-align: right"><span style="display: block; font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums">{{t.amtText}}</span><sc-if value="{{t.wait}}" hint-placeholder-val="{{false}}"><span style="display: block; font-size: 13px; color: #d9bd86">待記帳</span></sc-if></span></button></sc-for></div><sc-if value="{{noHits}}" hint-placeholder-val="{{false}}"><p style="text-align: center; color: #a3a8b4">找不到符合的交易</p></sc-if></div></div></div></sc-if><sc-if value="{{toastOn}}" hint-placeholder-val="{{false}}"><div role="status" style="position: absolute; left: 16px; right: 16px; bottom: 102px; z-index: 9; display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 0 6px 0 18px; border-radius: 18px; background: #e6e8ec; color: #191c22; box-shadow: 0 12px 32px rgba(0,0,0,.45); animation: rise .25s cubic-bezier(.2,.8,.2,1)"><span style="flex: 1; min-width: 0; font-size: 15px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{toastText}}</span><sc-if value="{{canUndo}}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{undo}}" style="border: 0; font: inherit; color: inherit; cursor: pointer; min-height: 44px; padding: 0 14px; background: none; color: #35497c; font-size: 15px; font-weight: 700">復原</button></sc-if></div></sc-if>
+<sc-if value="{{listing}}" hint-placeholder-val="{{false}}"><div style="position: absolute; inset: 0; z-index: 4"><button type="button" aria-label="關閉明細" onClick="{{closeList}}" style="border: 0; font: inherit; color: inherit; cursor: pointer; position: absolute; inset: 0; background: rgba(8,9,12,.62); animation: fade .2s"></button><div role="dialog" aria-label="交易明細" style="position: absolute; left: 0; right: 0; bottom: 0; max-height: 640px; box-sizing: border-box; padding: 20px 16px 28px; border-radius: 28px 28px 0 0; background: #191c22; display: flex; flex-direction: column; animation: up .32s cubic-bezier(.2,.85,.25,1)"><div style="flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 4px 12px"><div style="min-width: 0"><div style="font-size: 20px; font-weight: 700">{{listTitle}}</div><div style="font-size: 14px; color: #a3a8b4">{{listSub}}</div></div><button type="button" aria-label="關閉明細" onClick="{{closeList}}" style="border: 0; font: inherit; color: inherit; cursor: pointer; flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: #222630"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div><div style="flex: 0 1 auto; min-height: 0; overflow-y: auto"><sc-for list="{{listRows}}" as="t" hint-placeholder-count="3"><div style="display: flex; align-items: center; gap: 4px"><button type="button" onClick="{{t.open}}" style="border: 0; font: inherit; color: inherit; cursor: pointer; flex: 1; min-width: 0; min-height: 64px; display: flex; align-items: center; gap: 12px; padding: 8px 4px; background: none; text-align: left"><span style="flex: none; width: 42px; height: 42px; border-radius: 13px; display: grid; place-items: center; color: {{t.c}}; background: {{t.bg}}"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{t.d}}"></path></svg></span><span style="flex: 1; min-width: 0"><span style="display: block; font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{t.mer}}</span><span style="display: block; font-size: 13px; color: #a3a8b4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{t.sub}}</span></span><span style="flex: none; font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums">{{t.amtText}}</span></button><sc-if value="{{t.canBack}}" hint-placeholder-val="{{false}}"><button type="button" onClick="{{t.back}}" style="border: 0; font: inherit; color: inherit; cursor: pointer; flex: none; min-height: 44px; padding: 0 12px; border-radius: 14px; background: #343b4d; font-size: 14px; font-weight: 600">放回</button></sc-if></div></sc-for></div><sc-if value="{{listDay}}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{addThere}}" style="border: 0; font: inherit; color: inherit; cursor: pointer; flex: none; width: 100%; min-height: 52px; margin-top: 12px; border-radius: 18px; background: #343b4d; font-size: 16px; font-weight: 600">＋ 在這天新增</button></sc-if></div></div></sc-if>
+<sc-if value="{{adding}}" hint-placeholder-val="{{false}}"><div style="position: absolute; inset: 0; z-index: 5"><button type="button" aria-label="關閉" onClick="{{close}}" style="border: 0; font: inherit; color: inherit; cursor: pointer; position: absolute; inset: 0; background: rgba(8,9,12,.62); animation: fade .2s"></button>
+<div role="dialog" aria-label="新增交易" style="position: absolute; left: 0; right: 0; bottom: 0; max-height: 796px; overflow-y: auto; box-sizing: border-box; padding: 14px 16px 26px; border-radius: 28px 28px 0 0; background: #191c22; display: flex; flex-direction: column; gap: 12px; animation: up .32s cubic-bezier(.2,.85,.25,1)">
+<div style="display: flex; align-items: center; justify-content: space-between"><div style="display: flex; gap: 4px; padding: 3px; border-radius: 16px; background: #121418"><sc-for list="{{types}}" as="y" hint-placeholder-count="2"><button type="button" onClick="{{y.pick}}" aria-pressed="{{y.on}}" style="border: 0; font: inherit; color: inherit; cursor: pointer; min-height: 44px; padding: 0 18px; border-radius: 13px; background: {{y.bg}}; color: {{y.tc}}; font-size: 15px; font-weight: 600">{{y.name}}</button></sc-for></div><button type="button" aria-label="關閉" onClick="{{close}}" style="border: 0; font: inherit; color: inherit; cursor: pointer; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: #222630"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+<div style="text-align: center; margin: -4px 0 -12px; font-size: 14px; color: #a3a8b4">記在 {{addOn}}</div>
+<div style="text-align: center; font-size: 50px; line-height: 1.15; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; color: {{amtColor}}" aria-live="polite">${{amtShow}}</div>
+<div role="group" aria-label="類別" style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px"><sc-for list="{{addCats}}" as="c" hint-placeholder-count="10"><button type="button" onClick="{{c.pick}}" aria-pressed="{{c.on}}" style="border: 0; font: inherit; color: inherit; cursor: pointer; min-height: 68px; padding: 7px 0 5px; display: flex; flex-direction: column; align-items: center; gap: 4px; border-radius: 16px; background: {{c.sel}}; transition: background .15s"><span style="flex: none; width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; color: {{c.c}}; background: {{c.bg}}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{c.d}}"></path></svg></span><span style="font-size: 13px; color: {{c.tc}}">{{c.name}}</span></button></sc-for></div><div role="group" aria-label="來源" style="display: flex; flex-wrap: wrap; gap: 8px"><sc-for list="{{accts}}" as="a" hint-placeholder-count="3"><button type="button" onClick="{{a.pick}}" aria-pressed="{{a.on}}" style="border: 0; font: inherit; color: inherit; cursor: pointer; min-height: 44px; padding: 0 16px; border-radius: 22px; background: {{a.bg}}; color: {{a.tc}}; font-size: 15px; font-weight: 600">{{a.name}}</button></sc-for></div><input id="mer" aria-label="店家或內容" placeholder="店家或內容（可留空）" value="{{mer}}" onInput="{{setMer}}" style="box-sizing: border-box; width: 100%; height: 48px; padding: 0 16px; border: 0; border-radius: 14px; background: #222630; color: #e6e8ec; font: inherit; font-size: 16px"><div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px"><sc-for list="{{keys}}" as="k" hint-placeholder-count="12"><button type="button" onClick="{{k.hit}}" aria-label="{{k.label}}" style="border: 0; font: inherit; color: inherit; cursor: pointer; min-height: 48px; border-radius: 14px; background: #222630; font-size: 22px; font-weight: 500; font-variant-numeric: tabular-nums">{{k.t}}</button></sc-for></div><button type="button" onClick="{{save}}" style="border: 0; font: inherit; color: inherit; cursor: pointer; width: 100%; min-height: 54px; border-radius: 18px; background: {{saveBg}}; color: {{saveFg}}; font-size: 17px; font-weight: 700; transition: background .15s">{{saveText}}</button>
+</div></div></sc-if>
+<sc-if value="{{editing}}" hint-placeholder-val="{{false}}"><div style="position: absolute; inset: 0; z-index: 6"><button type="button" aria-label="關閉" onClick="{{close}}" style="border: 0; font: inherit; color: inherit; cursor: pointer; position: absolute; inset: 0; background: rgba(8,9,12,.62); animation: fade .2s"></button>
+<div role="dialog" aria-label="編輯交易" style="position: absolute; left: 0; right: 0; bottom: 0; box-sizing: border-box; padding: 22px 16px 30px; border-radius: 28px 28px 0 0; background: #191c22; animation: up .32s cubic-bezier(.2,.85,.25,1)">
+<div style="display: flex; align-items: center; gap: 12px"><span style="flex: none; width: 48px; height: 48px; border-radius: 15px; display: grid; place-items: center; color: {{ed.c}}; background: {{ed.bg}}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ed.d}}"></path></svg></span><div style="flex: 1; min-width: 0"><div style="font-size: 19px; font-weight: 700">{{ed.mer}}</div><div style="font-size: 14px; color: #a3a8b4">{{ed.full}}</div></div><button type="button" aria-label="關閉" onClick="{{close}}" style="border: 0; font: inherit; color: inherit; cursor: pointer; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: #222630"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+<label style="display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; margin: 18px 0; padding: 0 16px; border-radius: 16px; background: #222630"><span style="font-size: 15px; color: #a3a8b4">金額</span><input id="edamt" inputmode="decimal" value="{{edAmt}}" onInput="{{setEdAmt}}" style="width: 150px; border: 0; background: none; color: #e6e8ec; text-align: right; font: inherit; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums"></label>
+<div role="group" aria-label="類別" style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px"><sc-for list="{{edCats}}" as="c" hint-placeholder-count="10"><button type="button" onClick="{{c.pick}}" aria-pressed="{{c.on}}" style="border: 0; font: inherit; color: inherit; cursor: pointer; min-height: 68px; padding: 7px 0 5px; display: flex; flex-direction: column; align-items: center; gap: 4px; border-radius: 16px; background: {{c.sel}}; transition: background .15s"><span style="flex: none; width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; color: {{c.c}}; background: {{c.bg}}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{c.d}}"></path></svg></span><span style="font-size: 13px; color: {{c.tc}}">{{c.name}}</span></button></sc-for></div>
+<div style="display: flex; gap: 10px; margin-top: 18px"><button type="button" onClick="{{del}}" style="border: 0; font: inherit; color: inherit; cursor: pointer; min-height: 54px; padding: 0 22px; border-radius: 18px; background: #33231f; color: #e79a88; font-size: 16px; font-weight: 600">刪除</button><button type="button" onClick="{{edSave}}" style="border: 0; font: inherit; color: inherit; cursor: pointer; flex: 1; min-height: 54px; border-radius: 18px; background: #a9bae4; color: #12151c; font-size: 17px; font-weight: 700">完成並記帳</button></div>
+</div></div></sc-if>
+</div>
+</template>
+<script>
+// Minimal runtime for this mock only: {{path}}, <sc-for list as>, <sc-if value>. Do not ship it.
+class DCLogic {
+  constructor(props) { this.props = props; }
+  setState(u) { Object.assign(this.state, typeof u === 'function' ? u(this.state) : u); paint(); }
+}
+const ROOT = document.getElementById('root'), TPL = document.getElementById('tpl');
+const get = (scope, path) => path.trim().split('.').reduce((o, k) => (o == null ? o : o[k]), scope);
+const fill = (s, scope) => { const m = /^\{\{([^{}]+)\}\}$/.exec(s); return m ? get(scope, m[1]) : s.replace(/\{\{([^{}]+)\}\}/g, (_, p) => { const v = get(scope, p); return v == null ? '' : v; }); };
+function kidsOf(node, scope) { return [...node.childNodes].map((c) => vnode(c, scope)).filter(Boolean); }
+function vnode(n, scope) {
+  if (n.nodeType === 3) return { text: String(fill(n.data, scope) ?? '') };
+  if (n.nodeType !== 1) return null;
+  const tag = n.localName, v = { tag, ns: n.namespaceURI, attrs: {}, kids: [] };
+  if (tag === 'sc-for') { v.attrs.style = 'display: contents'; (get(scope, n.getAttribute('list').slice(2, -2)) || []).forEach((it) => v.kids.push(...kidsOf(n, { ...scope, [n.getAttribute('as')]: it }))); return v; }
+  if (tag === 'sc-if') { v.attrs.style = 'display: contents'; if (get(scope, n.getAttribute('value').slice(2, -2))) v.kids = kidsOf(n, scope); return v; }
+  for (const a of n.attributes) v.attrs[a.name] = fill(a.value, scope);
+  v.kids = kidsOf(n, scope);
+  return v;
+}
+function make(v) { if (v.text != null) return document.createTextNode(v.text); const el = document.createElementNS(v.ns || 'http://www.w3.org/1999/xhtml', v.tag); sync(el, v); return el; }
+function sync(el, v) {
+  if (v.text != null) { if (el.data !== v.text) el.data = v.text; return; }
+  for (const [k, val] of Object.entries(v.attrs)) {
+    if (k.startsWith('on')) el[k] = val;
+    else if (k === 'disabled') el.disabled = val === true;
+    else if (k === 'value') { if (el.value !== String(val)) el.value = val; }
+    else if (el.getAttribute(k) !== String(val)) el.setAttribute(k, val);
+  }
+  v.kids.forEach((c, i) => {
+    const old = el.childNodes[i];
+    if (!old) el.appendChild(make(c));
+    else if (c.text != null ? old.nodeType === 3 : old.localName === c.tag) sync(old, c);
+    else el.replaceChild(make(c), old);
+  });
+  while (el.childNodes.length > v.kids.length) el.lastChild.remove();
+}
+let app;
+function paint() { if (app) sync(ROOT, { attrs: {}, kids: kidsOf(TPL.content, app.renderVals()) }); }
+
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    // 範例資料
+    this.base = [620, 1180, 340, 890, 1460, 720, 410, 980, 560, 1320, 1890, 640, 380, 1050, 770, 520, 1240, 2160, 1480, 450, 690, 830, 1370, 910, 1620, 1150, 740, 260, 180, 0];
+    this.past = [26840, 28310, 27960, 30120, 29450, 31280, 28870, 30540, 27690, 32150, 30930, 34260, 29180, 32640, 30410, 34920, 28750, 31560, 33280, 30890, 36110, 29940, 31870];
+    this.normal = 31420;
+    this.cat = {
+      飲食: ['#d08a63', 'M7 3v7M4.5 3v5a2.5 2.5 0 0 0 5 0V3M7 10.5V21M18 3c-2.2 1-3.5 3.4-3.5 6.5V13H18v8'],
+      交通: ['#5fa3b5', 'M8 3h8a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3zM5 10h14M8.5 16l-2 4.5M15.5 16l2 4.5M9 13h.01M15 13h.01'],
+      超市: ['#78ad7f', 'M3.5 10h17l-2 10h-13zM8 10l3-6M16 10l-3-6M9.5 14v2.5M14.5 14v2.5'],
+      購物: ['#b98cc4', 'M5 8h14l-1 13H6zM9 8V6.5a3 3 0 0 1 6 0V8'],
+      娛樂: ['#c9b06a', 'M8 7h8a5.5 5.5 0 0 1 0 11H8A5.5 5.5 0 0 1 8 7zM7 12.5h4M9 10.5v4M15.5 11.5h.01M17.8 13.8h.01'],
+      個人: ['#8296c4', 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4.5 20.5c.5-3.6 3.6-5.5 7.5-5.5s7 1.9 7.5 5.5'],
+      家居: ['#c27a8c', 'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.8 10.6c.6.6.8 1.3.8 2.4h6c0-1.1.2-1.8.8-2.4A6 6 0 0 0 12 3z'],
+      醫療: ['#6fbfa3', 'M7.5 3.5h9a4 4 0 0 1 4 4v9a4 4 0 0 1-4 4h-9a4 4 0 0 1-4-4v-9a4 4 0 0 1 4-4zM12 8v8M8 12h8'],
+      禮金: ['#d6a0b0', 'M4 8h16v4H4zM5 12v9h14v-9M12 8v13M12 8c-1.5-3.5-5.5-3.5-5.5-1.3S10 8 12 8s5.5.9 5.5-1.3S13.5 4.5 12 8'],
+      房屋: ['#9a80e0', 'M3.5 11 12 4l8.5 7M6 9.5V20h12V9.5M10 20v-6h4v6'],
+      其他: ['#8f9a6a', 'M6 12h.01M12 12h.01M18 12h.01'],
+      未分類: ['#9aa1b2', 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM9.6 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.4M12 16.6h.01']
+    };
+    this.now = 23;
+    this.avg = this.normal / 30;
+    this.project = '房屋'; this.projectFrom = 19;
+    this.done = this.sample();
+    const r = (id, day, time, mer, acct, cat, amt, type, posted) => ({ mi: 23, id, day, time, mer, acct, cat, amt, type: type || '支出', posted: !!posted });
+    this.state = {
+      tab: 'Home', level: '月', sel: 23, end: 23, fresh: false, adding: false, edit: null, leaving: {}, toast: null, q: '', more: false, ym: null, withPrj: false,
+      amt: '', addCat: '飲食', acct: '現金', mer: '', type: '支出', edAmt: '', edCat: '', list: null, date: null, finding: false, askText: '', talk: [], tab: 'Ai',
+      rows: [
+        r(1, 30, '12:41', '巷口牛肉麵', '國泰', '飲食', 220), r(2, 30, '08:52', '路口咖啡', '富邦', '飲食', 95),
+        r(3, 29, '20:15', '好鄰居超市', '國泰', '超市', 684), r(4, 29, '19:02', '行動支付 8821', '富邦', '未分類', 450), r(5, 29, '13:30', '轉帳給朋友', '富邦', '未分類', 1200, '轉帳'),
+        r(6, 28, '18:47', '市區停車場', '國泰', '交通', 120),
+        r(7, 27, '15:20', '電影院', '國泰', '娛樂', 640, '支出', true), r(8, 26, '19:44', '日式定食', '富邦', '飲食', 380, '支出', true), r(9, 25, '11:08', '生活百貨', '國泰', '家居', 760, '支出', true)
+      ].map((t) => (t.id === 8 ? { ...t, fronted: 760 } : t)).concat(this.done)
+    };
+  }
+  componentDidMount() { if (this.state.seed) this.seed(this.state.seed); this.bottom(); this.t0 = setTimeout(() => this.setState({ fresh: true }), 1600); }
+  componentWillUnmount() { clearTimeout(this.t0); clearTimeout(this.t1); clearTimeout(this.t2); clearTimeout(this.t3); }
+  bottom() { setTimeout(() => { const e = document.getElementById('chatScroll') || document.getElementById('mainScroll'); if (e && this.state.tab === 'Ai' && this.state.talk.length) e.scrollTop = e.scrollHeight; }, 40); }
+  closeFind() { this.setState({ finding: false }); setTimeout(() => { const b = document.getElementById('findBtn'); if (b) b.focus({ preventScroll: true }); }, 30); }
+  say(text) { this.toast(text, null); }
+  seed(q) { this.setState({ talk: [{ q, ...this.answer(q) }] }); }
+  // 送出問題：先顯示等待，再換成答案。等待中不重複送出
+  ask(text) {
+    const q = String(text).trim(), talk = this.state.talk;
+    if (!q || (talk.length && talk[talk.length - 1].wait)) return;
+    this.setState({ askText: '', talk: talk.concat([{ q, wait: true }]) });
+    this.bottom();
+    this.t3 = setTimeout(() => { this.setState((s) => ({ talk: s.talk.map((m) => (m.wait ? { q: m.q, ...this.answer(m.q) } : m)) })); this.bottom(); }, 900);
+  }
+  // 預覽用的簡單問句判讀，代替 Gemini。所有數字都由範例交易加總
+  answer(q) {
+    const rows = this.state.rows, key = (t) => t.mi * 100 + t.day, last = this.ctx || {};
+    const month = (i) => ({ n: i === 23 ? '這個月' : i === 22 ? '上個月' : (i < 12 ? '去年 ' : '') + (i % 12 + 1) + ' 月', a: i * 100, b: i * 100 + 99, mi: i });
+    const num = /(\d{1,2})\s*月(?!底)/.exec(q);
+    let per = /今天/.test(q) ? { n: '今天', a: 2330, b: 2330 } : /昨天/.test(q) ? { n: '昨天', a: 2329, b: 2329 }
+      : /上(個)?(週|星期|禮拜)/.test(q) ? { n: '上週', a: 2321, b: 2327 } : /(這|本)(個)?(週|星期|禮拜)/.test(q) ? { n: '這週', a: 2328, b: 2330 }
+      : num && +num[1] >= 1 && +num[1] <= 12 ? month((/去年/.test(q) ? 0 : 12) + +num[1] - 1)
+      : /上個?月/.test(q) ? month(22) : /(這個?|本)月/.test(q) ? month(23) : /今年/.test(q) ? { n: '今年', a: 1200, b: 2399 } : /去年/.test(q) ? { n: '去年', a: 0, b: 1199 } : null;
+    const names = [...new Set(rows.map((t) => t.mer))].filter((n) => n.length > 1);
+    let mer = names.filter((n) => q.toLowerCase().includes(n.toLowerCase())).sort((a, b) => b.length - a.length)[0] || (/咖啡/.test(q) ? '路口咖啡' : /停車/.test(q) ? '市區停車場' : /加油/.test(q) ? '加油站' : null);
+    let cat = mer ? null : Object.keys(this.cat).find((c) => c !== '其他' && q.includes(c)) || (/專案|裝潢/.test(q) ? this.project : /吃|餐|外食/.test(q) ? '飲食' : null);
+    let kind = /收入|薪水|賺/.test(q) ? 'income' : /訂閱|月費|固定/.test(q) ? 'sub' : /超過|超支|月底|還能花|剩/.test(q) ? 'pace' : /最大|最貴|最高/.test(q) ? 'big'
+      : /哪.{0,2}家|店家/.test(q) ? 'shop' : /哪裡|哪類|類別|花最多|花在哪/.test(q) ? 'where' : null;
+    const known = kind || per || mer || cat;
+    if (!known) return { text: '這個預覽還聽不懂這個問題。正式版會交給 Gemini 理解；現在可以試試時間、類別、店家或最大的幾筆。', next: ['這個月哪裡花最多？', '上個月吃飯花了多少？'] };
+    // 接著問：「那這個月呢？」「都花在哪幾家？」沿用上一題的範圍
+    if (!kind && per && !mer && !cat && /呢|那/.test(q)) { mer = last.mer || null; cat = last.cat || null; kind = last.kind || null; }
+    if (kind === 'shop' && !per && !cat) { per = last.per || null; cat = last.cat || null; }
+    per = per || month(23);
+    this.ctx = { per, cat, mer, kind };
+    const inP = (t) => key(t) >= per.a && key(t) <= per.b, sum = (l) => l.reduce((a, t) => a + t.amt, 0), ids = (l) => l.map((t) => t.id);
+    const hit = (t) => (mer ? t.mer === mer && this.spends(t) : cat ? t.cat === cat && this.spends(t) : this.counts(t));
+    const list = rows.filter((t) => inP(t) && hit(t));
+    const head = per.n + (cat ? '的' + cat : mer ? '在' + mer : '');
+    const back = rows.filter((t) => inP(t) && t.type === '收入' && t.cat === '退款');
+    const group = (l, f) => { const m = {}; l.forEach((t) => { m[t[f]] = (m[t[f]] || 0) + t.amt; }); return Object.entries(m).sort((a, b) => b[1] - a[1]); };
+    const bars = (g, color) => g.map((x) => ({ k: x[0], v: this.money(x[1]), w: (x[1] / g[0][1] * 100).toFixed(1) + '%', c: color(x[0]) }));
+    const base = (i) => { const l = Array.from({ length: Math.min(12, i) }, (_, k) => { const m = i - 1 - k; return sum(rows.filter((t) => t.mi === m && this.counts(t))) - sum(rows.filter((t) => t.mi === m && t.type === '收入' && t.cat === '退款')); }).sort((a, b) => a - b), h = l.length >> 1; return l.length % 2 ? l[h] : (l[h - 1] + l[h]) / 2; };
+    if (kind === 'income') {
+      const l = rows.filter((t) => inP(t) && t.type === '收入' && t.cat !== '退款');
+      return l.length ? { text: per.n + '收入 ' + this.money(sum(l)) + '，共 ' + l.length + ' 筆。', bars: bars(group(l, 'mer'), () => '#8fc4a8'), ids: ids(l), title: per.n + '收入' } : { text: per.n + '沒有收入紀錄。' };
+    }
+    if (kind === 'sub') {
+      const l = rows.filter((t) => inP(t) && t.mer === '影音月費');
+      return { text: l.length ? per.n + '的固定扣款有影音月費，' + (l.length > 1 ? l.length + ' 次共 ' : '') + this.money(sum(l)) + '。' : per.n + '沒有固定扣款。', ids: ids(l), title: per.n + '固定扣款' };
+    }
+    if (kind === 'pace') {
+      const m = month(23), l = rows.filter((t) => t.mi === 23 && this.counts(t)), total = sum(l) - sum(rows.filter((t) => t.mi === 23 && t.type === '收入' && t.cat === '退款')), est = Math.round(total / 30 * 31), n = base(23), d = Math.round((est / n - 1) * 100);
+      this.ctx = { per: m };
+      return { text: (est > n ? '有可能超過。' : '照目前的速度不會。') + '這個月到今天花了 ' + this.money(total) + '，預估月底 ' + this.money(est) + '，平常一個月是 ' + this.money(n) + '，' + (d ? '大約' + (d > 0 ? '多 ' : '少 ') + Math.abs(d) + '%。' : '差不多。'), next: ['這個月哪裡花最多？', '這個月最大的三筆？'] };
+    }
+    if (!list.length) return { text: head + '沒有支出紀錄。', next: ['這個月哪裡花最多？'] };
+    if (kind === 'big') {
+      const l = list.slice().sort((a, b) => b.amt - a.amt).slice(0, 3);
+      return { text: head + (mer || cat ? '' : '的日常支出') + '最大的 ' + l.length + ' 筆，合計 ' + this.money(sum(l)) + '。' + (mer || cat ? '' : '專案不算在內。'), bars: bars(l.map((t) => [t.mer + ' · ' + this.dayName(t.mi, t.day), t.amt]), () => '#a9bae4'), ids: ids(l), title: head + '最大的 ' + l.length + ' 筆' };
+    }
+    if (kind === 'shop') {
+      const g = group(list, 'mer').slice(0, 5);
+      return { text: head + (cat ? '' : '的日常支出') + '花最多的是' + g[0][0] + '，' + this.money(g[0][1]) + '。', bars: bars(g, () => '#a9bae4'), ids: ids(list.filter((t) => t.mer === g[0][0])), title: per.n + g[0][0], next: [head + '最大的三筆？'] };
+    }
+    if (kind === 'where' && !cat && !mer) {
+      const g = group(list, 'cat'), all = sum(list);
+      return { text: per.n + '花最多的是' + g[0][0] + '，' + this.money(g[0][1]) + '，占日常支出的 ' + Math.round(g[0][1] / all * 100) + '%。', bars: bars(g.slice(0, 5), (n) => this.look(n).c), ids: ids(list.filter((t) => t.cat === g[0][0])), title: per.n + '的' + g[0][0], next: [per.n + '的' + g[0][0] + '都花在哪幾家？', '那上個月呢？'].slice(0, per.mi === 22 ? 1 : 2) };
+    }
+    const total = sum(list) - (cat || mer ? 0 : sum(back));
+    let cmp = '';
+    if (per.mi > 0 && per.mi < 23) {
+      const prev = rows.filter((t) => t.mi === per.mi - 1 && hit(t)), p = sum(prev) - (cat || mer ? 0 : sum(rows.filter((t) => t.mi === per.mi - 1 && t.type === '收入' && t.cat === '退款')));
+      if (p) { const d = Math.round((total / p - 1) * 100); cmp = Math.abs(d) <= 5 ? '和前一個月差不多。' : '比前一個月' + (d > 0 ? '多 ' : '少 ') + Math.abs(d) + '%。'; }
+    }
+    return { text: head + '花了 ' + this.money(total) + '，共 ' + list.length + ' 筆，平均一筆 ' + this.money(sum(list) / list.length) + '。' + (!cat && !mer && back.length ? '已扣掉退款 ' + this.money(sum(back)) + '。' : '') + cmp,
+      ids: ids(list), title: head + (cat || mer ? '' : '的日常支出'), next: (mer ? [] : [head + '都花在哪幾家？']).concat(per.mi === 23 ? '那上個月呢？' : '那這個月呢？') };
+  }
+
+  // 產生每個月、每一天的範例交易，讓每個畫面的數字都由同一批交易加總
+  sample() {
+    let seed = 11;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, out = [];
+    const shops = { 飲食: ['巷口牛肉麵', '路口咖啡', '早餐店', '日式定食'], 超市: ['好鄰居超市', '轉角超市'], 購物: ['網路購物', '服飾店'], 交通: ['市區停車場', '捷運加值', '加油站'], 家居: ['生活百貨', '洗衣店'], 娛樂: ['電影院', 'KTV'], 醫療: ['社區診所', '藥局'] };
+    const bag = ['飲食', '飲食', '飲食', '飲食', '超市', '超市', '購物', '交通', '交通', '家居', '娛樂', '醫療'], accts = ['國泰', '富邦', '現金'];
+    const put = (mi, day, v) => {
+      let left = v;
+      if (day === 12 && v >= 390) { out.push({ mi, id: 'x' + out.length, day, time: '03:00', mer: '影音月費', acct: '國泰', cat: '娛樂', amt: 390, type: '支出', posted: true }); left -= 390; }
+      while (left > 0) {
+        const cat = bag[Math.floor(rnd() * bag.length)], names = shops[cat];
+        const amt = left < 350 ? left : Math.round(left * (0.35 + rnd() * 0.65));
+        out.push({ mi, id: 'x' + out.length, day, time: String(8 + Math.floor(rnd() * 13)).padStart(2, '0') + ':' + String(Math.floor(rnd() * 60)).padStart(2, '0'), mer: names[Math.floor(rnd() * names.length)], acct: accts[Math.floor(rnd() * 3)], cat, amt, type: '支出', posted: true });
+        left -= amt;
+      }
+    };
+    this.past.forEach((sum, mi) => {
+      const n = this.dim(mi), w = Array.from({ length: n }, () => { const x = rnd(); return x < 0.12 ? 0 : x > 0.9 ? 1.8 + rnd() : 0.3 + rnd(); }).map((x, d) => (d === 11 ? Math.max(x, 0.8) : x)), all = w.reduce((a, b) => a + b, 0);
+      let left = sum; const big = w.indexOf(Math.max(...w));
+      w.forEach((x, d) => { if (d !== big) { const v = Math.round(sum * x / all / 5) * 5; left -= v; put(mi, d + 1, v); } });
+      put(mi, big + 1, left);
+    });
+    const own = { 25: 760, 26: 380, 27: 640 };
+    const extra = (mi, day, mer, cat, amt, type) => out.push({ mi, id: 'x' + out.length, day, time: '', mer, acct: '富邦', cat, amt, type, posted: true });
+    for (let mi = 0; mi < 24; mi++) { extra(mi, 5, '薪資', '薪資', 62000, '收入'); if (mi % 6 === 5) extra(mi, 21, '存款利息', '利息', 1180, '收入'); }
+    extra(22, 14, '網路購物退貨', '退款', 590, '收入');
+    [[19, 8, '室內設計訂金', 30000], [20, 17, '系統櫃', 48000], [21, 24, '燈具', 12600], [22, 9, '冷氣安裝', 36500], [23, 8, '窗簾', 9800]].forEach((x) => extra(x[0], x[1], x[2], '房屋', x[3], '支出'));
+    this.base.forEach((v, d) => put(23, d + 1, v - (own[d + 1] || 0)));
+    return out;
+  }
+  dim(mi) { return new Date(2025 + Math.floor(mi / 12), mi % 12 + 1, 0).getDate(); }
+  dow(mi, d) { return new Date(2025 + Math.floor(mi / 12), mi % 12, d).getDay(); }
+  dayName(mi, d) {
+    if (mi === 23 && d > 28 && d < 31) return d === 30 ? '今天' : '昨天';
+    return (mi < 12 ? '2025/' : '') + (mi % 12 + 1) + '/' + d + ' 週' + '日一二三四五六'[this.dow(mi, d)];
+  }
+  // 顏色固定以「平常一天」為準，換月份時同一個顏色代表同樣的花費
+  heat(v) { const x = v / this.avg; return v <= 0 ? 0 : x <= 0.5 ? 1 : x <= 1 ? 2 : x <= 1.5 ? 3 : 4; }
+  // 和現有規則一致：待記帳也計入支出；轉帳有類別才算
+  counts(t) { return t.cat !== this.project && this.spends(t); }
+  spends(t) { return t.type === '支出' || (t.type === '轉帳' && t.cat !== '未分類'); }
+  toast(text, before) {
+    clearTimeout(this.t1);
+    this.setState({ toast: { text, before } });
+    this.t1 = setTimeout(() => this.setState({ toast: null }), 5000);
+  }
+  post(ids, text) {
+    const before = this.state.rows, leaving = {};
+    ids.forEach((i) => { leaving[i] = 1; });
+    this.setState((s) => ({ leaving: { ...s.leaving, ...leaving } }));
+    this.t2 = setTimeout(() => {
+      this.setState((s) => {
+        const left = { ...s.leaving };
+        ids.forEach((i) => { delete left[i]; });
+        return { rows: s.rows.map((t) => (ids.includes(t.id) ? { ...t, posted: true } : t)), leaving: left };
+      });
+      this.toast(text, before);
+    }, 260);
+  }
+  // 月份編號 0 = 2025 年 1 月，23 = 2026 年 12 月（這個月）
+  go(i) {
+    const sel = Math.min(23, Math.max(0, i));
+    this.setState((s) => ({ ym: null, sel, end: sel > s.end ? sel : sel < s.end - 11 ? sel + 11 : s.end }));
+  }
+  // 金額軸：取好讀的刻度，最多五格；長條高度用同一個頂端值換算
+  axis(max, H) {
+    const raw = max / 5, p = Math.pow(10, Math.floor(Math.log10(raw || 1))), step = [1, 2, 5, 10].map((x) => x * p).find((x) => x >= raw), top = Math.ceil(max / step) * step;
+    const say = (v) => (v === 0 ? '0' : v >= 10000 ? v / 10000 + ' 萬' : v.toLocaleString('en-US'));
+    return { top, ticks: Array.from({ length: Math.round(top / step) + 1 }, (_, i) => ({ t: say(i * step), at: 26 + i * step / top * H + 'px', c: i ? '#2b303a' : '#4a5060' })) };
+  }
+  look(name) { const c = this.cat[name] || this.cat.其他; return { c: c[0], bg: c[0] + '2e', d: c[1] }; }
+  money(n) { return '$' + Math.round(n * 100 / 100).toLocaleString('en-US'); }
+  clean(v) { const m = String(v).replace(/[^\d.]/g, '').match(/^\d{0,7}(\.\d{0,2})?/); return m ? m[0] : ''; }
+  save() {
+    const s = this.state, n = Number(s.amt);
+    if (!(n > 0)) return;
+    const before = s.rows;
+    const cat = s.type === '收入' ? '其他' : s.addCat;
+    const at = s.date || [23, 30];
+    const row = { mi: at[0], id: Date.now(), day: at[1], time: '', mer: s.mer.trim() || cat, acct: s.acct, cat, amt: n, type: s.type, posted: true };
+    this.setState({ rows: [row].concat(before), adding: false, date: null, amt: '', mer: '', type: '支出' });
+    this.toast('已記下 ' + row.mer + ' ' + this.money(n), before);
+  }
+  renderVals() {
+    const s = this.state, RAMP = [['#222630', '#a3a8b4'], ['#25323f', '#ffffff'], ['#37526d', '#ffffff'], ['#5385b0', '#0d1017'], ['#8bc6ef', '#0d1017']];
+    const live = s.rows.filter((t) => this.counts(t)), byDay = {}, has = {}, mv = Array(24).fill(0);
+    live.forEach((t) => { const k = t.mi + '-' + t.day; byDay[k] = (byDay[k] || 0) + t.amt; mv[t.mi] += t.amt; });
+    s.rows.forEach((t) => { has[t.mi + '-' + t.day] = 1; });
+    const refund = Array(24).fill(0), income = Array(24).fill(0), proj = Array(24).fill(0), byCat = Array.from({ length: 24 }, () => ({}));
+    live.forEach((t) => { byCat[t.mi][t.cat] = (byCat[t.mi][t.cat] || 0) + t.amt; });
+    s.rows.forEach((t) => { if (t.type === '收入') (t.cat === '退款' ? refund : income)[t.mi] += t.amt; else if (t.cat === this.project) proj[t.mi] += t.amt; });
+    mv.forEach((v, i) => { mv[i] = v - refund[i]; });
+    // 平常 = 前 12 個完整月份的中位數
+    const mid = (a) => { const b = a.slice().sort((x, y) => x - y), h = b.length >> 1; return !b.length ? 0 : b.length % 2 ? b[h] : (b[h - 1] + b[h]) / 2; };
+    const usual = (i, f) => mid(Array.from({ length: Math.min(12, i) }, (_, k) => f(i - 1 - k)));
+    const total = mv[23], spent = (mi, d) => byDay[mi + '-' + d] || 0;
+    const cells = (mi) => {
+      const n = this.dim(mi), lead = this.dow(mi, 1), out = [];
+      for (let i = 0; i < lead; i++) out.push({ d: '', a: '', bg: 'transparent', tc: 'transparent', ring: 'none', vis: 'hidden', label: '', dot: false, open: () => {} });
+      for (let d = 1; d <= n; d++) {
+        const v = spent(mi, d), later = mi === 23 && d > 30, k = RAMP[later ? 0 : this.heat(v)];
+        out.push({ d, a: v ? Math.round(v).toLocaleString('en-US') : '', bg: later ? 'transparent' : k[0], tc: later ? '#a3a8b4' : k[1], ring: mi === 23 && d === 30 ? 'inset 0 0 0 2px #e6e8ec' : later ? 'inset 0 0 0 1px #2b303a' : 'none', vis: 'visible',
+          dot: !v && !!has[mi + '-' + d], label: this.dayName(mi, d) + (later ? '' : ' 支出 ' + this.money(v)), open: () => this.setState({ list: { mi, day: d } }) });
+      }
+      return out;
+    };
+    const est = Math.round(total / 30 * 31), nowUsual = usual(23, (i) => mv[i]);
+    const show = (t) => {
+      const un = t.cat === '未分類', out = !!s.leaving[t.id];
+      return {
+        ...this.look(t.cat), mer: t.mer, amtText: (t.type === '收入' ? '+' : '') + this.money(t.amt),
+        meta: (un ? '選類別' : t.cat) + ' · ' + t.acct + (t.time ? ' ' + t.time : ''), mc: un ? '#d9bd86' : '#a3a8b4',
+        full: this.dayName(t.mi, t.day) + (t.time ? ' ' + t.time : '') + ' · ' + t.acct + ' · ' + t.type,
+        op: out ? 0 : 1, tr: out ? 'translateX(40px)' : 'none', rb: out ? '#8fc4a8' : '#5b6272', rf: out ? '#8fc4a8' : 'transparent', rc: out ? '#12151c' : '#a3a8b4',
+        postLabel: '記帳：' + t.mer,
+        post: () => this.post([t.id], '已記帳 ' + t.mer),
+        open: () => this.setState({ edit: t.id, edAmt: String(t.amt), edCat: t.cat })
+      };
+    };
+    const pend = s.rows.filter((t) => !t.posted);
+    const groups = Array.from({ length: 30 }, (_, i) => 30 - i).map((d) => pend.filter((t) => t.day === d)).filter((g) => g.length);
+    const pick = (cur, key) => Object.keys(this.cat).filter((n) => n !== '未分類' && (n !== this.project || cur === n)).map((n) => ({
+      name: n, ...this.look(n), on: n === cur ? 'true' : 'false', sel: n === cur ? '#343b4d' : 'transparent', tc: n === cur ? '#ffffff' : '#c5c9d2', pick: () => this.setState({ [key]: n })
+    }));
+    const chip = (list, cur, key) => list.map((n) => ({ name: n, on: n === cur ? 'true' : 'false', bg: n === cur ? '#a9bae4' : '#222630', tc: n === cur ? '#12151c' : '#c5c9d2', pick: () => this.setState({ [key]: n }) }));
+    const yr = s.level === '年', y0 = Math.floor(s.sel / 12) * 12;
+    const inSpan = (t) => (yr ? t.mi >= y0 && t.mi < y0 + 12 : t.mi === s.sel);
+    const span = yr ? mv.slice(y0, y0 + 12) : [mv[s.sel]], selTotal = span.reduce((a, b) => a + b, 0);
+    const shown = {};
+    const all = s.rows.filter(inSpan), add = (a) => (yr ? a.slice(y0, y0 + 12) : [a[s.sel]]).reduce((x, y) => x + y, 0);
+    live.forEach((t) => { if (inSpan(t)) shown[t.cat] = (shown[t.cat] || 0) + t.amt; });
+    const nowSel = !yr && s.sel === 23, norm = usual(s.sel, (i) => mv[i]);
+    const inc = add(income), prj = add(proj), back = add(refund), flow = selTotal + prj, front = all.reduce((a, t) => a + (t.fronted || 0), 0);
+    const catNorm = (n) => usual(s.sel, (i) => byCat[i][n] || 0);
+    const vs = (v, n) => { if (!n) return '還沒有平常月份可比'; const d = Math.round((v / n - 1) * 100); return (Math.abs(d) <= 5 ? '接近平常一個月' : '比平常一個月' + (d > 0 ? '多 ' : '少 ') + Math.abs(d) + '%'); };
+    const name = (i) => (2025 + Math.floor(i / 12)) + ' 年 ' + (i % 12 + 1) + ' 月';
+    const first = s.end - 11, bySpan = (m) => (yr ? [0, 12].map((a) => m.slice(a, a + 12).reduce((x, y) => x + y, 0)) : m.slice(first, s.end + 1)), series = bySpan(mv), prjs = bySpan(proj).map((v) => (s.withPrj ? v : 0)), mx = Math.max(...series.map((v, i) => v + prjs[i]));
+    const atStart = yr ? y0 === 0 : s.sel === 0, atEnd = yr ? y0 === 12 : s.sel === 23;
+    // 年：整年固定同一個類別順序，前六類分色，其餘併成其他
+    const order = Object.entries(shown).sort((a, b) => b[1] - a[1]).map((x) => x[0]), main = order.slice(0, 6), one = yr && s.ym !== null ? y0 + s.ym : null;
+    const from = { ...(one === null ? shown : byCat[one]) }, prjIn = yr && s.withPrj ? (one === null ? prj : proj[one]) : 0;
+    if (prjIn) from[this.project] = prjIn;
+    const top = Object.entries(from).sort((a, b) => b[1] - a[1]), topSum = top.reduce((a, x) => a + x[1], 0);
+    const yAxis = this.axis(Math.max(...mv.slice(y0, y0 + 12).map((v, i) => v + refund[y0 + i] + (s.withPrj ? proj[y0 + i] : 0))), 190), tAxis = this.axis(mx, 200);
+    const parts = (i) => { const c = byCat[i], rest = Object.keys(c).filter((n) => !main.includes(n)).reduce((a, n) => a + c[n], 0); return main.map((n) => [n, c[n] || 0, this.look(n).c]).concat([['其他', rest, '#7d8494'], [this.project, s.withPrj ? proj[i] : 0, this.look(this.project).c]]).filter((x) => x[1] > 0).reverse(); };
+    const recentRows = s.rows.filter((t) => t.posted && t.mi === 23 && t.day > 16 && t.type !== '收入').sort((a, b) => b.day - a.day || b.time.localeCompare(a.time));
+    const lastDay = s.sel === 23 ? 30 : this.dim(s.sel), vals = Array.from({ length: lastDay }, (_, i) => spent(s.sel, i + 1)), peak = Math.max(...vals);
+    const inYear = mv.slice(y0, y0 + 12), L = s.list;
+    const picked = L && L.recent ? recentRows : L && L.ids ? s.rows.filter((t) => L.ids.includes(t.id)).sort((a, b) => b.mi - a.mi || b.day - a.day || b.time.localeCompare(a.time)) : L ? s.rows.filter((t) => (L.day ? t.mi === L.mi && t.day === L.day : (L.mi === undefined ? inSpan(t) : t.mi === L.mi) && (L.income ? t.type === '收入' && t.cat !== '退款' : t.cat === L.cat && this.spends(t)))).sort((a, b) => b.mi - a.mi || b.day - a.day || b.time.localeCompare(a.time)) : [];
+    const pickPrj = L && L.day ? picked.filter((t) => t.cat === this.project).reduce((a, t) => a + t.amt, 0) : 0;
+    const pickSum = picked.filter((t) => (L.income ? true : L.cat === this.project ? this.spends(t) : this.counts(t))).reduce((a, t) => a + t.amt, 0);
+    const ed = s.rows.find((t) => t.id === s.edit), ready = Number(s.amt) > 0;
+        const q = s.q.trim().toLowerCase(), qn = q.replace(/[$,]/g, '');
+    const found = s.rows.filter((t) => !q || t.mer.toLowerCase().includes(q) || t.cat.includes(q) || String(t.amt) === qn).sort((a, b) => b.mi - a.mi || b.day - a.day || b.time.localeCompare(a.time)), hits = found.slice(0, 40);
+    const out0 = '預估月底 ' + this.money(est) + '，' + vs(est, nowUsual);
+    const notes = [back ? '已扣退款 ' + this.money(back) : '', front ? '代墊 ' + this.money(front) + ' 不計入' : ''].filter(Boolean).join(' · ');
+    const shops = {}; all.filter((t) => this.spends(t)).forEach((t) => { shops[t.mer] = (shops[t.mer] || 0) + t.amt; });
+    const subs = all.filter((t) => t.mer === '影音月費'), pendDays = new Set(pend.map((t) => t.day)).size;
+    const scale = Math.max(top.length ? top[0][1] : 1, ...(yr ? [0] : top.map((x) => catNorm(x[0]))));
+    const out = {
+      title: { Home: '12 月 30 日 週三', Over: '總覽', Trend: '趨勢', Ai: 'AI 總覽' }[s.tab],
+      sync: s.fresh ? '剛剛更新' : '顯示上次的資料，更新中…',
+      total: this.money(total).slice(1), today: this.money(spent(23, 30)).slice(1),
+      compare: out0, notes, hasNotes: !!notes,
+      hasIncome: inc > 0, income: inc ? this.money(inc) : '—', left: inc ? (inc >= flow ? '+' : '−') + this.money(Math.abs(inc - flow)) : '—', rate: inc ? Math.round((inc - flow) / inc * 100) + '%' : '—', openIncome: () => this.setState({ list: { income: true } }),
+      hasProject: prj > 0 || (!yr && s.sel >= this.projectFrom), prjName: this.project, prjLook: this.look(this.project), prjAmt: this.money(prj), prjRun: '2026/8 起累計 ' + this.money(proj.slice(this.projectFrom, (yr ? Math.min(23, y0 + 11) : s.sel) + 1).reduce((a, b) => a + b, 0)), flow: this.money(flow), openProject: () => this.setState({ list: { cat: this.project } }),
+      pendNote: pend.length ? pendDays + ' 天 · 支出 ' + this.money(pend.filter((t) => this.counts(t)).reduce((a, t) => a + t.amt, 0)) + ' · 最早 12/' + Math.min(...pend.map((t) => t.day)) : '', openRecent: () => this.setState({ list: { recent: true } }),
+      more: s.more, moreText: s.more ? '收起' : '看更多', moreOn: s.more ? 'true' : 'false', toggleMore: () => this.setState({ more: !s.more }),
+      moreRows: [['總流出', this.money(flow)], ['專案', prj ? this.money(prj) : '—'], ['收入', inc ? this.money(inc) : '—'], ['訂閱', subs.length ? '影音月費 ' + this.money(subs.reduce((a, t) => a + t.amt, 0)) : '—']].map((x) => ({ k: x[0], v: x[1] })),
+      topShops: Object.entries(shops).sort((a, b) => b[1] - a[1]).slice(0, 5).map((x) => ({ k: x[0], v: this.money(x[1]) })),
+      hasLine: !yr && norm > 0, lineAt: Math.round(norm / tAxis.top * 200) + 26 + 'px', lineText: (s.withPrj ? '虛線：平常一個月的日常 ' : '虛線：平常一個月 ') + this.money(norm),
+      homeCells: cells(23), cells: yr ? [] : cells(s.sel), week: ['日', '一', '二', '三', '四', '五', '六'].map((n) => ({ n })),
+      legend: RAMP.slice(1).map((k) => ({ bg: k[0] })), avgDay: this.money(this.avg), isMonth: !yr, isYear: yr,
+      peak: peak ? (s.sel % 12 + 1) + '/' + (vals.indexOf(peak) + 1) + ' ' + this.money(peak) : '—', spentDays: vals.filter((v) => v > 0).length + ' 天', perDay: this.money(vals.reduce((a, b) => a + b, 0) / lastDay),
+      inYear: inYear.map((d, i) => { const v = d + (s.withPrj ? proj[y0 + i] : 0), k = y0 + i, on = s.ym === i; return { n: i + 1, label: name(k) + ' ' + this.money(v), on: on ? 'true' : 'false', op: s.ym === null || on ? 1 : 0.35, tc: on ? '#ffffff' : '#a3a8b4', fw: on ? 700 : 500, segs: parts(k).map((x) => ({ h: (x[1] / yAxis.top * 190).toFixed(2) + 'px', c: x[2] })), pick: () => this.setState({ ym: on ? null : i }) }; }),
+      yTicks: yAxis.ticks, tTicks: tAxis.ticks,
+      keys2: main.map((n) => ({ n, c: this.look(n).c })).concat(order.length > 6 ? [{ n: '其他', c: '#7d8494' }] : []).concat(s.withPrj && prj ? [{ n: this.project + '（專案）', c: this.look(this.project).c }] : []),
+      keyPrj: this.look(this.project).c, withPrj: s.withPrj ? 'true' : 'false', togglePrj: () => this.setState({ withPrj: !s.withPrj }), swBg: s.withPrj ? '#a9bae4' : '#343b4d', swX: s.withPrj ? 'translateX(16px)' : 'none', swDot: s.withPrj ? '#12151c' : '#c5c9d2',
+      trendKeys: s.withPrj ? [{ n: '日常', c: '#4d5b80' }, { n: '專案', c: this.look(this.project).c }] : [], showKeys: s.withPrj,
+      cardTotal: this.money(s.withPrj ? flow : selTotal), cardNote: s.withPrj ? '日常 ' + this.money(selTotal) + ' · 專案 ' + this.money(prj) : yr ? '平均每月 ' + this.money(selTotal / 12) : nowSel ? out0 : vs(selTotal, norm),
+      onePicked: one !== null, oneText: one === null ? '' : (s.ym + 1) + ' 月 ' + this.money(mv[one] + (s.withPrj ? proj[one] : 0)), seeMonth: () => { this.setState({ level: '月' }); this.go(one); }, catTitle: one === null ? (yr && s.withPrj ? '類別（含專案）' : '日常類別') : (s.ym + 1) + (s.withPrj ? ' 月的類別（含專案）' : ' 月的日常類別'),
+      listing: !!L, listTitle: L ? (L.day ? this.dayName(L.mi, L.day) : L.ids ? L.title : L.recent ? '最近記過的' : L.income ? '收入來源' : L.cat) : '', listSub: !L ? '' : L.ids ? picked.length + ' 筆 · ' + this.money(Math.abs(picked.reduce((a, t) => a + (t.type === '收入' ? -t.amt : t.amt), 0))) + (picked.length > 60 ? ' · 顯示最新 60 筆' : '') : L.recent ? '最近 14 天，記錯可以放回待記帳' : (L.day ? '' : (L.mi !== undefined ? name(L.mi) : yr ? 2025 + y0 / 12 + ' 年' : name(s.sel)) + ' · ') + (picked.length ? picked.length + ' 筆 · ' + (L.income ? '收入 ' : '支出 ') + this.money(pickSum) + (pickPrj ? ' · 專案 ' + this.money(pickPrj) : '') + (picked.length > 60 ? ' · 顯示最新 60 筆' : '') : '這天沒有交易'),
+      listRows: picked.slice(0, 60).map((t) => ({ ...show(t), sub: (L.day ? show(t).meta : show(t).full) + (t.fronted ? ' · 代墊 ' + this.money(t.fronted) : '') + (t.posted ? '' : ' · 待記帳'), canBack: !!L.recent, back: () => { const before = s.rows; this.setState({ rows: before.map((x) => (x.id === t.id ? { ...x, posted: false } : x)) }); this.toast('已放回待記帳 ' + t.mer, before); } })), listDay: !!(L && L.day), addThere: () => this.setState({ adding: true, date: [L.mi, L.day], toast: null }),
+      addOn: s.date ? this.dayName(s.date[0], s.date[1]) : '今天', dated: !!s.date,
+      count: pend.length || '', empty: !pend.length,
+      days: groups.map((g) => ({ label: this.dayName(23, g[0].day), many: g.length > 1, rows: g.map(show), all: () => this.post(g.map((t) => t.id), this.dayName(23, g[0].day) + '的 ' + g.length + ' 筆已記帳') })),
+      openAdd: () => this.setState({ adding: true, date: null, toast: null }), adding: s.adding, close: () => this.setState({ adding: false, edit: null, date: null }), closeList: () => this.setState({ list: null }),
+      types: ['支出', '收入'].map((n) => ({ name: n, on: n === s.type ? 'true' : 'false', bg: n === s.type ? '#343b4d' : 'transparent', tc: n === s.type ? '#ffffff' : '#a3a8b4', pick: () => this.setState({ type: n }) })),
+      addCats: pick(s.addCat, 'addCat'), accts: chip(['現金', '國泰', '富邦'], s.acct, 'acct'),
+      amt: s.amt, setAmt: (e) => this.setState({ amt: this.clean(e.target.value) }), amtColor: s.amt ? '#e6e8ec' : '#8b91a0',
+      amtShow: s.amt ? Number(s.amt.split('.')[0] || 0).toLocaleString('en-US') + (s.amt.includes('.') ? '.' + s.amt.split('.')[1] : '') : '0',
+      mer: s.mer, setMer: (e) => this.setState({ mer: e.target.value }),
+      keys: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '←'].map((k) => ({ t: k, label: k === '←' ? '刪除一位' : k, hit: () => this.setState((p) => ({ amt: k === '←' ? p.amt.slice(0, -1) : this.clean(p.amt === '0' && k !== '.' ? k : p.amt + k) })) })),
+      save: () => this.save(), saveBg: ready ? '#a9bae4' : '#2b303a', saveFg: ready ? '#12151c' : '#a3a8b4', saveText: ready ? '記下 ' + this.money(Number(s.amt)) : '輸入金額',
+      toastOn: !!s.toast, toastText: s.toast ? s.toast.text : '', undo: () => { clearTimeout(this.t1); this.setState({ rows: s.toast.before, toast: null, leaving: {} }); },
+      editing: !!ed, ed: ed ? { ...show({ ...ed, cat: s.edCat }) } : {}, edAmt: s.edAmt, setEdAmt: (e) => this.setState({ edAmt: this.clean(e.target.value) }), edCats: pick(s.edCat, 'edCat'),
+      edSave: () => { const n = Number(s.edAmt), before = s.rows; if (!(n > 0)) return; this.setState({ rows: before.map((t) => (t.id === ed.id ? { ...t, amt: n, cat: s.edCat, posted: true } : t)), edit: null }); this.toast('已記帳 ' + ed.mer, before); },
+      del: () => { const before = s.rows; this.setState({ rows: before.filter((t) => t.id !== ed.id), edit: null }); this.toast('已刪除 ' + ed.mer, before); },
+      over: top.map(([n, v]) => {
+        const b = yr ? 0 : catNorm(n), d = b ? Math.round((v / b - 1) * 100) : 0;
+        const tag = yr ? '占 ' + Math.round(v / topSum * 100) + '%' : !b ? '' : nowSel ? (v > b ? '已超出 ' + this.money(v - b) : '還剩 ' + this.money(b - v)) : Math.abs(d) <= 10 ? '接近平常' : (d > 0 ? '比平常多 ' : '比平常少 ') + Math.abs(d) + '%';
+        return { name: n, ...this.look(n), amt: this.money(v), w: (v / scale * 100).toFixed(1) + '%', mark: b ? (b / scale * 100).toFixed(1) + '%' : '0%', mv: b ? 'visible' : 'hidden', tag, tagc: b && (nowSel ? v > b : d > 10) ? '#d9bd86' : '#a3a8b4', open: () => this.setState({ list: one === null ? { cat: n } : { cat: n, mi: one } }) };
+      }), catNote: yr ? (one === null ? '整年' : '') : '白線是平常一個月',
+      months: series.map((v, i) => { const k = yr ? i * 12 : first + i, on = yr ? k === y0 : k === s.sel; return { n: yr ? 2025 + i : k % 12 + 1, label: (yr ? 2025 + i + ' 年' : name(k)) + ' ' + this.money(v + prjs[i]), h: (v / tAxis.top * 200).toFixed(1) + 'px', ph: (prjs[i] / tAxis.top * 200).toFixed(1) + 'px', po: on ? 1 : 0.6, on: on ? 'true' : 'false', c: on ? '#c3d0f0' : '#4d5b80', tc: on ? '#ffffff' : '#a3a8b4', fw: on ? 700 : 500, pick: () => this.go(yr ? Math.min(23, k + s.sel % 12) : k) }; }),
+      hasPeriod: s.tab === 'Over' || s.tab === 'Trend', period: yr ? 2025 + y0 / 12 + ' 年' : name(s.sel), trendTitle: (yr ? '每年' : '每月') + (s.withPrj ? '支出' : '日常支出'),
+      levels: ['月', '年'].map((n) => ({ name: n, on: n === s.level ? 'true' : 'false', bg: n === s.level ? '#343b4d' : 'transparent', tc: n === s.level ? '#ffffff' : '#a3a8b4', pick: () => this.setState({ level: n, ym: null }) })),
+      prev: () => { if (!atStart) this.go(s.sel - (yr ? 12 : 1)); }, next: () => { if (!atEnd) this.go(s.sel + (yr ? 12 : 1)); },
+      noPrev: atStart, noNext: atEnd, opPrev: atStart ? 0.35 : 1, opNext: atEnd ? 0.35 : 1,
+      away: !nowSel && !(yr && atEnd), back: () => this.setState({ level: '月', sel: 23, end: 23 }), goNow: () => this.setState({ tab: 'Over', level: '月', sel: 23, end: 23 }),
+      selTotal: this.money(selTotal), selNote: yr ? '平均每月 ' + this.money(selTotal / 12) : nowSel ? out0 : vs(selTotal, norm),
+      q: s.q, setQ: (e) => this.setState({ q: e.target.value }), hits: hits.map((t) => ({ ...show(t), sub: t.cat + ' · ' + (2025 + Math.floor(t.mi / 12)) + '/' + (t.mi % 12 + 1) + '/' + t.day + (t.time ? ' ' + t.time : '') + ' · ' + t.acct, wait: !t.posted })), noHits: !hits.length,
+      hitNote: q ? found.length + ' 筆' + (found.length > 40 ? ' · 還有 ' + (found.length - 40) + ' 筆' : '') : '最近的交易', hasQ: !!s.q, finding: s.finding,
+      openFind: () => { this.setState({ finding: true }); setTimeout(() => { const e = document.getElementById('q'); if (e) e.focus({ preventScroll: true }); }, 60); },
+      closeFind: () => this.closeFind(), clearQ: () => { this.setState({ q: '' }); const e = document.getElementById('q'); if (e) e.focus(); },
+      keyQ: (e) => { if (e.key !== 'Escape' || e.isComposing || e.keyCode === 229) return; if (s.q) this.setState({ q: '' }); else this.closeFind(); },
+      noSheet: () => this.say('正式版會開啟試算表'), noSet: () => this.say('正式版會開啟設定'), canUndo: !!(s.toast && s.toast.before),
+      openWeek: () => this.setState({ list: { title: '本週娛樂', ids: s.rows.filter((t) => t.mi === 23 && t.day > 20 && t.day < 28 && t.cat === '娛樂').map((t) => t.id) } }),
+      askText: s.askText, setAsk: (e) => this.setState({ askText: e.target.value }), send: (e) => { e.preventDefault(); this.ask(this.state.askText); },
+      sendBg: s.askText.trim() ? '#a9bae4' : '#343b4d', sendFg: s.askText.trim() ? '#12151c' : '#a3a8b4', askBg: '#191c22',
+      ideas: ['這個月哪裡花最多？', '上個月吃飯花了多少？', '今年最大的三筆是什麼？', '這個月會超過平常嗎？'].map((t) => ({ t, ask: () => this.ask(t) })),
+      noTalk: !s.talk.length, hasTalk: s.talk.length > 0, clearTalk: () => { clearTimeout(this.t3); this.ctx = null; this.setState({ talk: [] }); },
+      talk: s.talk.map((m) => ({ ...m, done: !m.wait, hasBars: !!(m.bars && m.bars.length), hasIds: !!(m.ids && m.ids.length), openText: m.ids ? '看這 ' + m.ids.length + ' 筆' : '', open: () => this.setState({ list: { title: m.title, ids: m.ids } }) })),
+      next: (s.talk.length && s.talk[s.talk.length - 1].next || []).map((t) => ({ t, ask: () => this.ask(t) })), hasNext: !!(s.talk.length && s.talk[s.talk.length - 1].next)
+    };
+    ['Home', 'Over', 'Trend', 'Ai'].forEach((k) => {
+      const on = s.tab === k;
+      out['go' + k] = () => { this.setState({ tab: k, list: null }); const m = document.getElementById('mainScroll'); if (m) m.scrollTop = 0; }; out['is' + k] = on; out['nc' + k] = on ? '#c3d0f0' : '#a3a8b4'; out['nb' + k] = on ? '#343b4d' : 'transparent';
+    });
+    return out;
+  }
+}
+
+app = new Component({});
+paint();
+app.componentDidMount();
+</script>
+</body>
+</html>

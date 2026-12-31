@@ -1,6 +1,6 @@
 ## Purpose
 
-The dashboard page as a whole: how it is served, its frame, its three pages and the ways into search, 復原, and the states every page shares.
+The dashboard page as a whole: how it is served, its frame, its four pages and the way into search, 復原, and the states every page shares.
 
 ## Requirements
 
@@ -8,7 +8,7 @@ The dashboard page as a whole: how it is served, its frame, its three pages and 
 
 ### Requirement: Private full-page Web App
 
-The dashboard SHALL be served by `doGet` as one page, `ToolPanel.html`, running as the deploying user and accessible only to that user. The page MUST receive today's date in Asia/Taipei, the spreadsheet URL and the kept home result from the server.
+The dashboard SHALL be served by `doGet` as one page, `ToolPanel.html`, running as the deploying user and accessible only to that user. The page MUST receive today's date in Asia/Taipei, the spreadsheet URL, the kept home result and the kept weekly report from the server.
 
 #### Scenario: Owner opens the deployed URL
 
@@ -20,9 +20,9 @@ The dashboard SHALL be served by `doGet` as one page, `ToolPanel.html`, running 
 - **WHEN** the browser is in another time zone
 - **THEN** the current month and day are those of Asia/Taipei
 
-### Requirement: Three pages
+### Requirement: Four pages
 
-The page SHALL offer 首頁, 總覽 and 趨勢, opening on 首頁. They MUST be a bottom bar on a phone, with ＋ in its middle, and tabs in the header from 900 px. Beside them a 搜尋 button opens search; it is no page and MUST NOT be marked as the current one. Changing the page closes open lists and the editor.
+The page SHALL offer 首頁, 總覽, 趨勢 and AI, opening on 首頁. They MUST be a bottom bar on a phone, with ＋ in its middle, and tabs in the header from 900 px. Search is no page; the icon in the header is the only way into it. Changing the page closes open lists and the editor.
 
 #### Scenario: Opening the dashboard
 
@@ -34,10 +34,10 @@ The page SHALL offer 首頁, 總覽 and 趨勢, opening on 首頁. They MUST be 
 - **WHEN** the owner opens a category on 總覽, moves to 趨勢 and back
 - **THEN** 總覽 shows with no list open
 
-#### Scenario: The 搜尋 button
+#### Scenario: Search from a page
 
-- **WHEN** the owner presses 搜尋 in the bottom bar on 趨勢
-- **THEN** search opens over 趨勢, which stays the current page
+- **WHEN** the owner presses the search icon on AI
+- **THEN** search opens over AI, which stays the current page
 
 ### Requirement: Always within reach
 

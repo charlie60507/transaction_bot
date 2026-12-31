@@ -25,6 +25,11 @@ function report() {
 
 const PARSE = path.resolve(__dirname, '..', 'linebot', 'line_parse.js');
 
+const EVENTS = [
+  { type: 'missed', key: 'NETFLIX.COM', name: 'NETFLIX.COM 12', amount: 390, reference: 390, date: '2026-07-30', verified: true },
+  { type: 'price', key: 'A:B 健身', name: 'A:B 健身', amount: 1200, reference: 1000, date: '2026-10-07', verified: true }
+];
+
 function load(events) {
   const store = { CHANNEL_ACCESS_TOKEN: TOKEN, OWNER_USER_ID: OWNER };
   const fetches = [];
@@ -32,6 +37,7 @@ function load(events) {
   const locks = { wait: 0, release: 0 };
   const logs = [];
   const response = { code: 200 };
+  const order = [], kept = [];
   const triggers = [];
   const NativeDate = Date;
   class FakeDate extends NativeDate {
@@ -67,19 +73,19 @@ function load(events) {
       const r = report();
       if (events) r.facts.subscriptionEvents = events;
       return r;
-    } },
+    }, ledgerKeepWeeklyReport: (r, lines) => { order.push('keep'); kept.push(JSON.parse(JSON.stringify([r, lines]))); return { ok: true }; } },
     PropertiesService: { getScriptProperties: () => ({
       getProperty: k => Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null,
-      setProperty: (k, v) => { store[k] = String(v); }, deleteProperty: k => { delete store[k]; },
+      setProperty: (k, v) => { order.push('key'); store[k] = String(v); }, deleteProperty: k => { delete store[k]; },
       getProperties: () => Object.assign({}, store)
     }) },
     LockService: { getScriptLock: () => ({ waitLock: () => { locks.wait++; }, releaseLock: () => { locks.release++; } }) },
-    UrlFetchApp: { fetch: (url, req) => { fetches.push({ url, req }); return { getResponseCode: () => response.code, getContentText: () => '{}' }; } }
+    UrlFetchApp: { fetch: (url, req) => { order.push('push'); fetches.push({ url, req }); return { getResponseCode: () => response.code, getContentText: () => '{}' }; } }
   };
   vm.createContext(sandbox);
   vm.runInContext(fs.readFileSync(PARSE, 'utf8'), sandbox, { filename: 'line_parse.js' });
   vm.runInContext(fs.readFileSync(SOURCE, 'utf8'), sandbox, { filename: 'linebot.js' });
-  return { sandbox, store, fetches, ledgerCalls, locks, logs, response, triggers };
+  return { sandbox, store, fetches, ledgerCalls, locks, logs, response, triggers, order, kept };
 }
 
 function payload(call) { return JSON.parse(call.req.payload); }
@@ -132,11 +138,7 @@ function run() {
 
   // Subscription events: one fixed line and one 忽略 postback button per event.
   {
-    const events = [
-      { type: 'missed', key: 'NETFLIX.COM', name: 'NETFLIX.COM 12', amount: 390, reference: 390, date: '2026-07-30', verified: true },
-      { type: 'price', key: 'A:B 健身', name: 'A:B 健身', amount: 1200, reference: 1000, date: '2026-10-07', verified: true }
-    ];
-    const h = load(events);
+    const events = EVENTS, h = load(events);
     h.sandbox.sendWeeklyCfoReportManual();
     const card = payload(h.fetches[0]).messages[0];
     const nodes = allNodes(card);
@@ -151,6 +153,34 @@ function run() {
     });
     events.forEach(e => assert.ok(nodes.some(n => n.text === h.sandbox.lpSubscriptionEventText(e) && n.wrap === true), 'the fixed line for ' + e.type));
     assert.ok(nodes.some(n => n.text && n.text.indexOf('可能已取消，或改由未記錄的卡片扣款') >= 0), 'a missed charge admits both readings');
+  }
+
+  // Keeping the report for the page (#120): after the push and the key, with the lines of the card.
+  {
+    const h = load(EVENTS);
+    assert.strictEqual(h.sandbox.sendWeeklyCfoReport().sent, true);
+    assert.deepStrictEqual(h.order, ['push', 'key', 'keep']);
+    const [kept, lines] = h.kept[0], texts = allNodes(payload(h.fetches[0]).messages[0]).map(n => n.text).filter(Boolean);
+    [kept.copy.conclusion].concat(kept.copy.explanations, lines).forEach(t => assert.ok(texts.includes(t), 'as on the card: ' + t));
+    assert.strictEqual(lines.length, 2);
+    assert.deepStrictEqual(h.logs, [], 'nothing of it is logged');
+
+    // Any way of failing to keep still ends as sent, once.
+    [L => { L.ledgerKeepWeeklyReport = () => { throw new Error('SECRET ' + report().copy.conclusion); }; }, L => { delete L.ledgerKeepWeeklyReport; },
+      L => { L.ledgerKeepWeeklyReport = () => ({ ok: false, reason: 'size' }); }, L => { L.ledgerKeepWeeklyReport = () => undefined; }].forEach(spoil => {
+      const x = load(); spoil(x.sandbox.Ledger);
+      assert.deepStrictEqual(JSON.parse(JSON.stringify(x.sandbox.sendWeeklyCfoReport())), { sent: true, weekKey: '2026-W41' });
+      assert.strictEqual(x.store['weekly-cfo:last-sent-week'], '2026-W41');
+      assert.strictEqual(x.sandbox.sendWeeklyCfoReport().sent, false);
+      assert.strictEqual(x.fetches.length, 1, 'one push');
+      assert.strictEqual(x.locks.wait, x.locks.release);
+      assert.deepStrictEqual(x.logs, ['linebot: weekly report was sent but not kept'], 'one fixed text');
+    });
+    const failed = load(); failed.response.code = 503;
+    assert.throws(() => failed.sandbox.sendWeeklyCfoReport());
+    assert.deepStrictEqual([failed.kept.length, failed.store['weekly-cfo:last-sent-week']], [0, undefined], 'a failed push keeps nothing');
+    const manual = load(); manual.sandbox.sendWeeklyCfoReportManual();
+    assert.deepStrictEqual([manual.kept.length, manual.fetches.length], [0, 1], 'the manual sender keeps nothing');
   }
 
   // Failed push does not advance the key; a later scheduled retry succeeds.
@@ -208,4 +238,4 @@ function run() {
 if (require.main === module) {
   run();
   console.log('✓ linebot_weekly_cfo');
-} else module.exports = { run };
+} else module.exports = { run, load, allNodes, EVENTS };

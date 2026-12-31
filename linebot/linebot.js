@@ -316,13 +316,27 @@ function sendWeeklyCfoReport() {
     if (String(report && report.facts && report.facts.weekKey || '') !== weekKey) throw new Error('weekly CFO week key mismatch');
     lbWeeklyCfoDeliver_(props, report);
     props.setProperty(LB_WEEKLY_CFO_SENT_KEY, weekKey);
+    lbKeepWeeklyReport_(report);
     return { sent: true, weekKey: weekKey };
   } finally {
     lock.releaseLock();
   }
 }
 
-/** Operator-only manual sender. It deliberately neither reads nor writes the scheduled key. */
+/** Hand the report that was sent to the dashboard, for the card on its AI page. The push is done and
+ *  recorded by now, so nothing that goes wrong here may fail the run: a later run would push again.
+ *  That includes a `Ledger` deployed before it had this function. The report is private, so only
+ *  this fixed text is logged. */
+function lbKeepWeeklyReport_(report) {
+  let kept = false;
+  try {
+    kept = Ledger.ledgerKeepWeeklyReport(report, (report.facts.subscriptionEvents || []).map(lpSubscriptionEventText)).ok === true;
+  } catch (err) { kept = false; }
+  if (!kept) console.error('linebot: weekly report was sent but not kept');
+}
+
+/** Operator-only manual sender. It deliberately neither reads nor writes the scheduled key, and it
+ *  keeps nothing: the card on the AI page is always the scheduled report. */
 function sendWeeklyCfoReportManual() {
   const props = PropertiesService.getScriptProperties();
   const report = Ledger.ledgerWeeklyCfo(lbWeeklyReportMonday_(new Date()));

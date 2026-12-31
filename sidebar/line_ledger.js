@@ -85,39 +85,7 @@ function ledgerParse(text, todayYmd, accounts) {
   text = String(text || '').trim();
   if (!text) throw new Error('empty message');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(todayYmd || ''))) throw new Error('todayYmd must be YYYY-MM-DD');
-  const apiKey = CONFIG.geminiApiKey;
-  if (!apiKey) throw new Error('GEMINI_API_KEY not set');
-
-  const prompt = ledgerPrompt_(text, todayYmd, accounts || []);
-  // The key travels in the x-goog-api-key header, never the URL, and a transport failure
-  // (timeout, DNS) is rethrown generically: UrlFetchApp's own message can echo the request,
-  // and linebot/ logs err.message. Neither the request nor the response body is ever logged.
-  const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + LEDGER_GEMINI_MODEL_ +
-    ':generateContent';
-  let res;
-  try {
-    res = UrlFetchApp.fetch(url, {
-      method: 'post',
-      contentType: 'application/json',
-      headers: { 'x-goog-api-key': apiKey },
-      payload: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { temperature: 0, responseMimeType: 'application/json' }
-      }),
-      muteHttpExceptions: true
-    });
-  } catch (e) {
-    throw new Error('Gemini request failed');
-  }
-  if (res.getResponseCode() !== 200) throw new Error('Gemini HTTP ' + res.getResponseCode());
-  let body;
-  try { body = JSON.parse(res.getContentText()); } catch (e) { throw new Error('Gemini body is not JSON'); }
-  const out = (((((body || {}).candidates || [])[0] || {}).content || {}).parts || [])[0];
-  const raw = String((out && out.text) || '');
-  const m = raw.match(/\{[\s\S]*\}/);
-  if (!m) throw new Error('Gemini output has no JSON object');
-  let parsed;
-  try { parsed = JSON.parse(m[0]); } catch (e) { throw new Error('Gemini output is not valid JSON'); }
+  const parsed = ledgerGeminiJson_(function () { return ledgerPrompt_(text, todayYmd, accounts || []); });
   if (!parsed || !Array.isArray(parsed.entries)) throw new Error('Gemini output has no entries array');
   return {
     entries: parsed.entries.map(function (e) {
@@ -132,6 +100,38 @@ function ledgerParse(text, todayYmd, accounts) {
       };
     })
   };
+}
+
+/**
+ * One Gemini call that answers with a JSON object. Fails closed: a missing key, a transport or HTTP
+ * error and output without a valid object each throw a fixed text (askReason_ reads them).
+ * `prompt` is a function, so nothing is built without a key.
+ * The key travels in the x-goog-api-key header, never the URL, and a transport failure
+ * (timeout, DNS) is rethrown generically: UrlFetchApp's own message can echo the request,
+ * and linebot/ logs err.message. Neither the request nor the response body is ever logged.
+ */
+function ledgerGeminiJson_(prompt) {
+  const apiKey = CONFIG.geminiApiKey;
+  if (!apiKey) throw new Error('GEMINI_API_KEY not set');
+  const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + LEDGER_GEMINI_MODEL_ + ':generateContent';
+  const payload = JSON.stringify({
+    contents: [{ parts: [{ text: prompt() }] }],
+    generationConfig: { temperature: 0, responseMimeType: 'application/json' }
+  });
+  let res;
+  try {
+    res = UrlFetchApp.fetch(url, {
+      method: 'post', contentType: 'application/json', headers: { 'x-goog-api-key': apiKey },
+      payload: payload, muteHttpExceptions: true
+    });
+  } catch (err) { throw new Error('Gemini request failed'); }
+  if (res.getResponseCode() !== 200) throw new Error('Gemini HTTP ' + res.getResponseCode());
+  let body;
+  try { body = JSON.parse(res.getContentText()); } catch (err) { throw new Error('Gemini body is not JSON'); }
+  const part = (((((body || {}).candidates || [])[0] || {}).content || {}).parts || [])[0];
+  const match = String((part && part.text) || '').match(/\{[\s\S]*\}/);
+  if (!match) throw new Error('Gemini output has no JSON object');
+  try { return JSON.parse(match[0]); } catch (err) { throw new Error('Gemini output is not valid JSON'); }
 }
 
 function ledgerPrompt_(text, todayYmd, accounts) {
@@ -289,6 +289,30 @@ function ledgerWeeklyCfo(reportDateYmd) {
 }
 
 /**
+ * Keep the weekly report LINE has just received, for the card on the AI page: the wording and figures
+ * that were sent, never recalculated. `subscriptionLines` are the lines as LINE showed them. Called
+ * by the scheduled sender after its push. Returns { ok } or { ok: false, reason: 'size' }; a report
+ * that does not fit leaves the earlier one. The content is private: nothing here logs it.
+ */
+function ledgerKeepWeeklyReport(report, subscriptionLines) {
+  const facts = report.facts, observations = facts.observations || [];
+  const kept = {
+    v: WEEKLY_KEPT_VERSION, week: facts.weekKey, start: facts.week.start, end: facts.week.end,
+    text: String(report.copy.conclusion), over: facts.overspending === true,
+    daily: facts.week.daily, month: facts.month.daily, est: facts.month.projection == null ? null : facts.month.projection,
+    base: facts.baseline ? { amount: facts.baseline.amount, budget: facts.baseline.source === 'budget' } : null,
+    // An observation opens the current rows behind it: a category's rows of that week, or one row.
+    obs: (report.copy.explanations || []).slice(0, 2).map(function (text, i) {
+      const o = observations[i] || {};
+      return { text: String(text), cat: o.type === 'category-anomaly' ? String(o.category) : null,
+        row: o.type !== 'category-anomaly' && o.rowIdentity ? String(o.rowIdentity) : null };
+    }),
+    subs: (subscriptionLines || []).map(String), project: facts.week.project
+  };
+  return keepParts_(WEEKLY_KEPT_PREFIX, WEEKLY_KEPT_MAX_PARTS, JSON.stringify(kept)) ? { ok: true } : { ok: false, reason: 'size' };
+}
+
+/**
  * Dismiss one subscription key from the weekly report's 忽略 button: append it under META's
  * 訂閱忽略 header, under the dashboard script lock. The header is located by name in row 1; when
  * it is missing, the first write claims column K (CFG.META_SUB_IGNORE_COL), and a K cell holding
@@ -330,34 +354,14 @@ function ledgerDismissSubscription(key) {
 }
 
 function ledgerWeeklyCfoGemini_(facts) {
-  const apiKey = CONFIG.geminiApiKey;
-  if (!apiKey) throw new Error('GEMINI_API_KEY not set');
-  const prompt = [
-    '你是台灣個人每週消費報告的文案編輯。只能使用下方已計算事實，不可計算或增加任何數字。',
-    '請用台灣繁體中文回覆 JSON：{"conclusion":"一句結論","explanations":["逐筆說明"]}。',
-    'explanations 最多兩句，順序與 observations 相同；沒有 observations 時必須是空陣列。',
-    '不要提出通用建議，不要邀請使用者輸入文字，不要提及未記錄或預期扣款。',
-    // Subscription events render from fixed text in the card, never from model prose.
-    JSON.stringify(weeklyCfoFactsForWording(facts))
-  ].join('\n');
-  const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + LEDGER_GEMINI_MODEL_ + ':generateContent';
-  let res;
-  try {
-    res = UrlFetchApp.fetch(url, {
-      method: 'post', contentType: 'application/json', headers: { 'x-goog-api-key': apiKey },
-      payload: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { temperature: 0, responseMimeType: 'application/json' }
-      }),
-      muteHttpExceptions: true
-    });
-  } catch (err) { throw new Error('Gemini request failed'); }
-  if (res.getResponseCode() !== 200) throw new Error('Gemini HTTP ' + res.getResponseCode());
-  let body;
-  try { body = JSON.parse(res.getContentText()); } catch (err) { throw new Error('Gemini body is not JSON'); }
-  const part = (((((body || {}).candidates || [])[0] || {}).content || {}).parts || [])[0];
-  const raw = String((part && part.text) || '');
-  const match = raw.match(/\{[\s\S]*\}/);
-  if (!match) throw new Error('Gemini output has no JSON object');
-  try { return JSON.parse(match[0]); } catch (err) { throw new Error('Gemini output is not valid JSON'); }
+  return ledgerGeminiJson_(function () {
+    return [
+      '你是台灣個人每週消費報告的文案編輯。只能使用下方已計算事實，不可計算或增加任何數字。',
+      '請用台灣繁體中文回覆 JSON：{"conclusion":"一句結論","explanations":["逐筆說明"]}。',
+      'explanations 最多兩句，順序與 observations 相同；沒有 observations 時必須是空陣列。',
+      '不要提出通用建議，不要邀請使用者輸入文字，不要提及未記錄或預期扣款。',
+      // Subscription events render from fixed text in the card, never from model prose.
+      JSON.stringify(weeklyCfoFactsForWording(facts))
+    ].join('\n');
+  });
 }

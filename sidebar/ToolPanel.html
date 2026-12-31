@@ -26,7 +26,7 @@
   .muted { color: var(--text-muted); }
   [hidden] { display: none !important; }
 
-  /* ---------- shell: three pages and 搜尋, a bottom bar on a phone and pills on a wide screen ---------- */
+  /* ---------- shell: four pages, a bottom bar on a phone and pills on a wide screen ---------- */
   .page { max-width: 1120px; margin: 0 auto; padding: max(16px, env(safe-area-inset-top)) 16px calc(112px + env(safe-area-inset-bottom)); }
   .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; margin-bottom: 10px; padding: 0 4px; }
   .top h1 { font-size: 24px; line-height: 1.2; font-weight: 700; letter-spacing: -.01em; }
@@ -222,6 +222,67 @@
   .kv h3 { padding-top: 8px; font-size: 15px; font-weight: 700; }
   .kv.shops > div > span:first-child { color: var(--text-primary); white-space: nowrap; }
   .kv small { display: block; font-size: 13px; color: var(--text-muted); }
+  /* ---------- AI ---------- */
+  /* --ask-bottom is where the field ends on a phone: the bottom bar, or the keyboard (placeAsk). */
+  body { --ask-bottom: calc(88px + env(safe-area-inset-bottom) / 2); }
+  #app[data-tab="ai"] .page { padding-bottom: calc(var(--ask-bottom) + 84px); }
+  #app[data-tab="ai"] .body-grid { display: none; }
+  .ai { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: start; }
+  .wk { padding: 18px 20px 8px; }
+  .wk-h { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 13px; color: var(--text-muted); }
+  .wk-h h2 { font-size: 14px; font-weight: 500; }
+  .wk-t { margin-top: 6px; font-size: 21px; line-height: 1.35; font-weight: 700; overflow-wrap: anywhere; }
+  .wk-f { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; margin: 16px 0 14px; }
+  .wk-f span { display: block; font-size: 13px; color: var(--text-muted); }
+  .wk-f b { display: block; font-size: 18px; font-weight: 700; }
+  .wk-o { width: 100%; min-height: 56px; padding: 8px 0; border-top: 1px solid var(--border); display: flex; align-items: center; gap: 10px; text-align: left; }
+  .wk-o span { flex: 1; min-width: 0; font-size: 15px; color: var(--text-second); overflow-wrap: anywhere; }
+  .wk-o svg { flex: none; color: var(--text-muted); }
+  .wk-o[disabled] svg { visibility: hidden; }
+  .wk-s { padding: 12px 0; border-top: 1px solid var(--border); font-size: 15px; color: var(--text-second); overflow-wrap: anywhere; }
+  .wk-s h3 { font-size: 13px; font-weight: 500; color: var(--text-muted); }
+  .wk-s p { margin-top: 6px; }
+  .wk-p { display: flex; justify-content: space-between; align-items: center; min-height: 48px; border-top: 1px solid var(--border); font-size: 15px; color: var(--text-second); }
+  .wk-n { padding-bottom: 10px; font-size: 13px; color: var(--text-muted); }
+  .wk-none { padding: 10px 0 12px; font-size: 15px; color: var(--text-second); }
+  #ai-talk { display: flex; flex-direction: column; gap: 14px; outline: none; }
+  .ai-h { display: flex; align-items: center; justify-content: space-between; min-height: 44px; margin-bottom: -8px; padding: 0 4px; }
+  .ai-h h2 { font-size: 20px; }
+  .ai-h .linkbtn { padding: 0 0 0 12px; }
+  .ai-ideas button { width: 100%; min-height: 52px; padding: 0 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; font-size: 16px; }
+  .ai-ideas svg { flex: none; color: var(--text-muted); }
+  .ai-item { display: flex; flex-direction: column; gap: 10px; }
+  .ai-q { align-self: flex-end; max-width: 82%; padding: 10px 16px; border-radius: 20px 20px 6px 20px; background: var(--selected); font-size: 16px; overflow-wrap: anywhere; }
+  .ai-a { display: flex; gap: 10px; align-items: flex-start; }
+  .ai-i { flex: none; width: 32px; height: 32px; border-radius: 11px; display: grid; place-items: center; background: var(--selected); color: #c3d0f0; }
+  .ai-b { flex: 1; min-width: 0; padding-top: 4px; font-size: 16px; line-height: 1.55; overflow-wrap: anywhere; }
+  .ai-b .retry { margin-top: 10px; }
+  @keyframes ai-pulse { to { opacity: .45; } }
+  .ai-wait { animation: ai-pulse 1.1s infinite alternate; }
+  .ai-bars { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; line-height: 1.45; }
+  .ai-bar { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; color: var(--text-second); }
+  .ai-bar span { min-width: 0; } .ai-bar b { flex: none; font-weight: 600; color: var(--text-primary); }
+  .ai-track { height: 6px; margin-top: 4px; border-radius: 3px; background: var(--border); }
+  .ai-track i { display: block; height: 6px; border-radius: 3px; }
+  .ai-rows { display: block; min-height: 44px; margin-top: 10px; padding: 0 16px; border-radius: 15px; background: var(--bg-raised); color: var(--accent); font-size: 14px; font-weight: 600; }
+  .ai-chips { display: flex; flex-wrap: wrap; gap: 8px; padding-left: 42px; }
+  .ai-chip { min-height: 44px; padding: 8px 16px; border-radius: 22px; box-shadow: inset 0 0 0 1px #3a4152; color: var(--text-second); font-size: 14px; text-align: left; overflow-wrap: anywhere; }
+  .ai-form { position: fixed; left: 0; right: 0; bottom: var(--ask-bottom); z-index: 2; padding: 8px 16px 12px; background: var(--bg-void); }
+  .ai-field { display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 18px; border-radius: 26px; background: var(--bg-raised); }
+  .ai-field:focus-within { box-shadow: 0 0 0 2px var(--selected); }
+  .ai-field input { flex: 1; min-width: 0; height: 44px; border: 0; background: none; color: var(--text-primary); font: inherit; font-size: 16px; outline: none; }
+  .ai-field input::placeholder { color: var(--text-muted); }
+  .ai-field button { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); }
+  .ai-field button[disabled] { background: var(--selected); color: var(--text-muted); }
+  .ai-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  @media (min-width: 900px) {
+    #app[data-tab="ai"] .page { padding-bottom: 64px; }
+    .ai { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; }
+    .ai-chat { position: relative; height: 640px; display: flex; flex-direction: column; border-radius: 24px; background: var(--bg-surface); overflow: hidden; }
+    .ai-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 20px; }
+    .ai-ideas { background: var(--bg-raised); }
+    .ai-form { position: static; padding: 12px 16px 16px; background: none; }
+  }
   /* ---------- 搜尋 ---------- */
   /* A page of its own over the current one: above the bottom bar, below the editor and 復原. */
   .search-page { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; background: var(--bg-void); }
@@ -339,6 +400,9 @@
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
   .toast.err { border-color: var(--danger); color: var(--danger); }
   @media (min-width: 900px) { .toast { bottom: 90px; } }
+  /* Clear of the question field: above it on a phone, under the weekly card on a wide screen. */
+  @media (max-width: 899px) { #app[data-tab="ai"] ~ .undo:not(.up) { bottom: calc(var(--ask-bottom) + 84px); } #app[data-tab="ai"] ~ .toast { bottom: calc(var(--ask-bottom) + 146px); } }
+  @media (min-width: 900px) { #app[data-tab="ai"] ~ .undo { left: 27%; margin-left: -190px; width: 380px; } #app[data-tab="ai"] ~ .toast { left: 27%; max-width: 40vw; } }
   @media (prefers-reduced-motion: reduce) { *, *::after { animation: none !important; transition: none !important; } }
 
   /* ---------- Settings and the project start month ---------- */
@@ -638,7 +702,8 @@
                 // selection. Re-clamped by trendWindow on every render, reset by setPeriod.
                 trendWinEnd:null };
   // The open sheets. openHeatDay ('Y-M-D') is a day's list; openList is any other one,
-  // { kind:'cat'|'income'|'recent', name, key }, key being the period it covers. openEdit is the row
+  // { kind:'cat'|'income'|'recent', name, key }, key being the period it covers, { kind:'ask', query } or
+  // { kind:'week', i }. openEdit is the row
   // key in the editor, which can lie on top of a list; openSplit the row whose 我的消費 box is open.
   var openHeatDay=null, openList=null, openEdit=null, openSplit=null;
   var CATS_OPEN={ add:false, edit:false };   // 更多 pressed in that category grid
@@ -662,11 +727,14 @@
   function todayKey(){ return dayKeyOf({ y:NOW.year, m:NOW.month, d:NOW.day }); }
   function readKept(text){
     try{
-      if(!text) return null;
-      var bin=atob(text), bytes=new Uint8Array(bin.length);
-      for(var i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i);
-      return keptFrom(JSON.parse(new TextDecoder('utf-8').decode(bytes)));
+      return text?keptFrom(decodeKept(text)):null;
     }catch(e){ return null; }
+  }
+  /** What doGet injected as base64 text, parsed; throws when it is not JSON. */
+  function decodeKept(text){
+    var bin=atob(text), bytes=new Uint8Array(bin.length);
+    for(var i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i);
+    return JSON.parse(new TextDecoder('utf-8').decode(bytes));
   }
   /** The kept result as the page uses it; throws on anything that is not exactly this format. */
   function keptFrom(s){
@@ -749,9 +817,9 @@
   }
   /** This month's figures for the 首頁 card, from the full calculations. */
   function homeFigures(){
-    var r=resolveScope('month'), mt=monthTotals(), dly=dailyOf(r), base=dailyBaseline(ymKey(NOW.year,NOW.month),mt);
+    var r=resolveScope('month'), dly=dailyOf(r), end=monthEnd(r,monthTotals(),dly);
     return { days:heatDaysForMonth(TXNS,NOW.year,NOW.month,NOW,isDailyTxn).map(function(x){ return x.v; }),
-      total:dly.total, est:isPartialCur(r)?dailyEstimate(r,dly):null, base:base };
+      total:dly.total, est:end.est, base:end.base };
   }
   /** The result to keep, as JSON, or null when it cannot be kept (a figure still waits, or a pending
    *  row has no 交易 ID to write by). */
@@ -808,7 +876,8 @@
   function resolveScope(s){ if(/^\d{4}-\d{2}$/.test(s)){ var p=s.split('-'); return {level:'month',year:+p[0],month:+p[1]}; } if(/^\d{4}$/.test(s)) return {level:'year',year:+s}; if(s==='month') return {level:'month',year:NOW.year,month:NOW.month}; if(s==='year') return {level:'year',year:NOW.year}; return {level:'all'}; }
   function isCurMonth(r){ return r.level==='month'&&r.year===NOW.year&&r.month===NOW.month; }
   function isPartialCur(r){ return isCurMonth(r)&&NOW.day<daysInMonth(NOW.year,NOW.month); }
-  function inScope(t,r){ if(r.level==='all') return true; if(r.level==='year') return t.y===r.year; return t.y===r.year&&t.m===r.month; }
+  /** r.level 'days' is a run of days, from and to as yyyymmdd numbers (answers on the AI page only). */
+  function inScope(t,r){ if(r.level==='all') return true; if(r.level==='days'){ var k=t.y*10000+t.m*100+t.d; return k>=r.from&&k<=r.to; } if(r.level==='year') return t.y===r.year; return t.y===r.year&&t.m===r.month; }
 
   // ---------- partial history (#58): never show a number computed from part of the rows ----------
   /** True when TXNS holds every row of month m of year y: always once the history is complete,
@@ -1187,7 +1256,8 @@
   }
   var IC_CHECK='M5 12.5l4.5 4.5L19 7.5', IC_NEXT='M9 5l7 7-7 7', IC_PREV='M15 5l-7 7 7 7', IC_X='M6 6l12 12M18 6L6 18';
   var IC_HOME='M3.5 11 12 4l8.5 7M6 9.5V20h12V9.5', IC_OVER='M12 3.5a8.5 8.5 0 1 0 8.5 8.5H12zM15.5 3.8a8.5 8.5 0 0 1 4.7 4.7h-4.7z',
-      IC_TREND='M5 20v-7M12 20V5M19 20v-10', IC_FIND='M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16.2 16.2 20.5 20.5', IC_PLUS='M12 5v14M5 12h14';
+      IC_TREND='M5 20v-7M12 20V5M19 20v-10', IC_FIND='M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16.2 16.2 20.5 20.5', IC_PLUS='M12 5v14M5 12h14', IC_SEND='M12 19V5.5M6 11l6-6 6 6',
+      IC_AI='M11 4.5l1.7 4.8 4.8 1.7-4.8 1.7L11 17.5l-1.7-4.8L4.5 11l4.8-1.7zM18.5 15.5v5M16 18h5';
   /** 今天, 昨天, else '12/28 週一', with the year in front when it is not this one. */
   function dayName(y,m,d){
     var n=daysAgo({ y:y, m:m, d:d });
@@ -1367,10 +1437,19 @@
    *  comparison in a finished one, the average per complete month in a year. */
   function periodNote(r,mt,dly){
     if(r.level==='year') return averageText(r,mt);
-    var base=dailyBaseline(ymKey(r.year,r.month),mt);
-    if(!isPartialCur(r)) return compareText(dly.total,base);
-    var est=dailyEstimate(r,dly);
-    return '預估月底 $'+fmt(est)+'，'+compareText(est,base);
+    var end=monthEnd(r,mt,dly);
+    return end.est==null?compareText(dly.total,end.base):'預估月底 $'+fmt(end.est)+'，'+compareText(end.est,end.base);
+  }
+  /** A month's estimate, null unless it is still running, and the baseline it is compared with. The one
+   *  rule for 首頁, 總覽, 趨勢 and the AI page. */
+  function monthEnd(r,mt,dly){
+    return { est:isPartialCur(r)?dailyEstimate(r,dly):null, base:dailyBaseline(ymKey(r.year,r.month),mt) };
+  }
+  /** Rows added up by keyOf(row): [{ name, total }], largest first, equal totals by name. */
+  function rankBy(list,keyOf){
+    var map=Object.create(null);
+    list.forEach(function(t){ var k=keyOf(t); map[k]=(map[k]||0)+t.amount; });
+    return Object.keys(map).map(function(k){ return { name:k, total:map[k] }; }).sort(function(a,b){ return b.total-a.total||(a.name<b.name?-1:1); });
   }
   /** Income, balance and savings rate against ALL outflow (daily + projects, less refunds). */
   function incomeOf(r,dly){
@@ -1460,9 +1539,7 @@
    *  mark); a year, or the month picked in it, shows shares, with the projects in when 含專案 is on. */
   function categoryCard(r,mt){
     var yr=r.level==='year', pick=pickedMonth(r), scope=pick?resolveScope(pick):r, withProj=yr&&state.withProjects;
-    var map={};
-    TXNS.forEach(function(t){ if(inScope(t,scope)&&(withProj?isConsumption(t):isDailyTxn(t))) map[t.cat]=(map[t.cat]||0)+t.amount; });
-    var items=Object.keys(map).map(function(k){ return { name:k, total:map[k] }; }).sort(function(a,b){ return b.total-a.total||(a.name<b.name?-1:1); });
+    var items=rankBy(TXNS.filter(function(t){ return inScope(t,scope)&&(withProj?isConsumption(t):isDailyTxn(t)); }),function(t){ return t.cat; });
     var norms=yr?null:catMedians(ymKey(r.year,r.month),mt), partial=isPartialCur(r);
     var scale=items.length?items[0].total:0;
     if(norms&&norms!=='wait') items.forEach(function(it){ var b=norms.byCat[it.name]; if(b&&b.ref>scale) scale=b.ref; });
@@ -1596,20 +1673,21 @@
   }
   /** periodNote, unless its six months of subscriptions or its baseline are not loaded yet (#58). */
   function trendNote(r,mt,dly){ return scopeNeedsHistory(r)?historyWaitText():periodNote(r,mt,dly); }
+  /** The five merchants with the largest total among `list`: [{ name, total }]. */
+  function rankShops(list){ return rankBy(list,shopOf).slice(0,5); }
+  /** What the active subscriptions were charged in r: the rows, and [{ name, total }] per subscription. */
+  function chargedSubs(r){
+    var name=Object.create(null), by=Object.create(null);
+    activeSubs().forEach(function(x){ name[x.key]=x.name; });
+    var list=TXNS.filter(function(t){ return isConsumption(t)&&inScope(t,r)&&subscriptionKey(t.merchant) in name; });
+    list.forEach(function(t){ var k=subscriptionKey(t.merchant); by[k]=(by[k]||0)+t.amount; });
+    return { list:list, ranked:Object.keys(by).map(function(k){ return { name:name[k], total:by[k] }; }).sort(function(a,b){ return b.total-a.total; }) };
+  }
   /** The five merchants with the most consumption in r and the active subscriptions actually charged in
    *  it: { shops:[{ name, total }], subs:[{ name, total }], subTotal, subCount }. */
   function periodDetail(r){
-    var list=TXNS.filter(function(t){ return isConsumption(t)&&inScope(t,r); }), own=Object.prototype.hasOwnProperty;
-    var shops={}, name={}, subs={}, count=0;
-    list.forEach(function(t){ var k=t.merchant||'(無說明)'; shops[k]=(own.call(shops,k)?shops[k]:0)+t.amount; });
-    activeSubs().forEach(function(x){ name[x.key]=x.name; });
-    list.forEach(function(t){
-      var k=subscriptionKey(t.merchant); if(!own.call(name,k)) return;
-      subs[k]=(own.call(subs,k)?subs[k]:0)+t.amount; count++;
-    });
-    function ranked(map,label){ return Object.keys(map).map(function(k){ return { name:label(k), total:map[k] }; }).sort(function(a,b){ return b.total-a.total; }); }
-    var s=ranked(subs,function(k){ return name[k]; });
-    return { shops:ranked(shops,function(k){ return k; }).slice(0,5), subs:s, subTotal:s.reduce(function(n,x){ return n+x.total; },0), subCount:count };
+    var subs=chargedSubs(r);
+    return { shops:rankShops(TXNS.filter(function(t){ return isConsumption(t)&&inScope(t,r); })), subs:subs.ranked, subTotal:sum(subs.list), subCount:subs.list.length };
   }
   function moreCard(r,dly,proj){
     var inc=incomeOf(r,dly), six=monthsBack(6)[0], subsReady=historyCovers(six.y,six.m), d=periodDetail(r);
@@ -1618,6 +1696,403 @@
       +kv('收入',inc.total>0?'$'+fmt(inc.total):'—')
       +(subsReady?kv('訂閱',d.subCount?'$'+fmt(d.subTotal)+' · '+d.subCount+' 筆':'—',d.subs.map(function(x){ return esc(x.name)+' $'+fmt(x.total); }).join('、')):kv('訂閱',historyWaitText()))+'</div>'
       +'<div class="group kv shops"><h3>花最多的店家</h3>'+(d.shops.length?d.shops.map(function(x){ return kv(esc(x.name),'$'+fmt(x.total)); }).join(''):'<div><span class="muted">這段期間沒有支出</span></div>')+'</div></div>';
+  }
+
+  // ---------- AI: the kept weekly report ----------
+  // doGet injects the report LINE received on Monday as base64 text. The card draws exactly what was
+  // sent and calculates nothing; a missing or unexpected one is no report. Private: never logged.
+  var WEEKLY_REPORT='<?= weeklyReport ?>', WEEKLY_VERSION=1, WEEKLY=null;
+  function readWeekly(text){
+    try{ return text?weeklyFrom(decodeKept(text)):null; }catch(e){ return null; }
+  }
+  /** The kept report, checked; throws on anything that is not exactly this format. */
+  function weeklyFrom(s){
+    function need(ok){ if(!ok) throw new Error('format'); }
+    function number(v){ need(typeof v==='number'&&isFinite(v)); return v; }
+    function text(v){ need(typeof v==='string'&&v.trim()!==''); return v; }
+    function day(v){ need(/^\d{4}-\d{2}-\d{2}$/.test(v)&&addDays(v,0)===v); return v; }
+    need(s&&s.v===WEEKLY_VERSION);
+    need(mondayOf(day(s.start))===s.start&&addDays(s.start,6)===day(s.end)&&s.end<todayKey());
+    need(typeof s.over==='boolean'&&Array.isArray(s.obs)&&s.obs.length<=2&&Array.isArray(s.subs));
+    if(s.base!==null) need(s.base&&typeof s.base.budget==='boolean');
+    return { start:s.start, end:s.end, text:text(s.text), over:s.over, daily:number(s.daily), month:number(s.month),
+      est:s.est===null?null:number(s.est), base:s.base===null?null:{ amount:number(s.base.amount), budget:s.base.budget },
+      obs:s.obs.map(function(o){ need(o); return { text:text(o.text), cat:o.cat===null?null:text(o.cat), row:o.row===null?null:text(o.row) }; }),
+      subs:s.subs.map(text), project:number(s.project) };
+  }
+  // Days as 'YYYY-MM-DD' keys, so that comparing two keys compares the days.
+  function addDays(key,n){
+    var p=key.split('-'), d=new Date(Date.UTC(+p[0],+p[1]-1,+p[2]+n));
+    return d.getUTCFullYear()+'-'+('0'+(d.getUTCMonth()+1)).slice(-2)+'-'+('0'+d.getUTCDate()).slice(-2);
+  }
+  /** The Monday on or before the day. */
+  function mondayOf(key){ var p=key.split('-'); return addDays(key,-((new Date(Date.UTC(+p[0],+p[1]-1,+p[2])).getUTCDay()+6)%7)); }
+  function dayOf(key){ var p=key.split('-'); return { y:+p[0], m:+p[1], d:+p[2] }; }
+  function daySpan(from,to){ return shortDay(dayOf(from))+' ～ '+shortDay(dayOf(to)); }
+  function daysScope(from,to){ return { level:'days', from:+from.replace(/-/g,''), to:+to.replace(/-/g,'') }; }
+  function weekLoaded(w){ return dataReady()&&keyCovered(w.start.slice(0,7)); }
+  function weeklyCard(){
+    var w=WEEKLY, open='<section class="card wk" aria-label="每週消費回顧"><div class="wk-h"><h2>每週消費回顧</h2>';
+    if(!w) return open+'</div><p class="wk-none">週一早上 LINE 送出回顧後，會出現在這裡。</p></section>';
+    function fig(label,value,over){ return '<div><span>'+label+'</span><b class="num'+(over?' attention':'')+'">'+(value==null?'資料不足':'$'+fmt(value))+'</b></div>'; }
+    var last=addDays(mondayOf(todayKey()),-1), off=weekLoaded(w)?'':' disabled';
+    var h=open+'<span class="num">'+daySpan(w.start,w.end)+'</span></div><p class="wk-t'+(w.over?' attention':'')+'">'+esc(w.text)+'</p>'
+      +'<div class="wk-f">'+fig('本週日常',w.daily)+fig('本月至今',w.month)+fig('月底推估',w.est,w.over)
+      +fig(w.base&&w.base.budget?'每月預算':'平常一個月',w.base?w.base.amount:null)+'</div>';
+    w.obs.forEach(function(o,i){ h+='<button type="button" class="wk-o" data-wobs="'+i+'"'+(o.cat||o.row?off:' disabled')+'><span>'+esc(o.text)+'</span>'+svgIcon(IC_NEXT)+'</button>'; });
+    if(w.subs.length) h+='<div class="wk-s"><h3>定期訂閱變化</h3>'+w.subs.map(function(x){ return '<p>'+esc(x)+'</p>'; }).join('')+'</div>';
+    if(w.project!==0) h+='<div class="wk-p"><span>專案支出</span><b class="num">$'+fmt(w.project)+'</b></div>';
+    h+='<p class="wk-n num">和週一早上 LINE 收到的是同一份，算到 '+shortDay(dayOf(w.end))+'</p>';
+    if(w.end!==last) h+='<p class="wk-n num">上週（'+daySpan(addDays(last,-6),last)+'）的回顧還沒有保存</p>';
+    return h+'</section>';
+  }
+  /** The current rows behind observation i: a category's in that week, or the one row. */
+  function weeklyRows(i){
+    var o=WEEKLY.obs[i], r=daysScope(WEEKLY.start,WEEKLY.end);
+    return TXNS.filter(function(t){ return o.row?t.rowId===o.row:isConsumption(t)&&catOf(t)===o.cat&&inScope(t,r); });
+  }
+
+  // ---------- AI: answers ----------
+  // askLedger (server) turns a question into a query; everything below calculates its answer from the
+  // rows on the page, on every render, so an answer follows an edit like 總覽 does. Every sentence is a
+  // fixed template.
+  function catOf(t){ return String(t.cat||'').trim()||'未分類'; }
+  function shopOf(t){ return t.merchant||'(無說明)'; }
+  function money(n){ return '$'+fmt(n); }
+  /** The same spelling rule as distinctBanks, which merges names that differ in case or spaces only. */
+  function sameBank(a,b){ return String(a||'').trim().toLocaleLowerCase()===String(b).trim().toLocaleLowerCase(); }
+  /** A query's period as a scope. A month and a year use the levels of 總覽 and 趨勢. */
+  function askScope(q){
+    var p=q.start?dayOf(q.start):null;
+    if(q.unit==='all') return { level:'all' };
+    if(q.unit==='month') return { level:'month', year:p.y, month:p.m };
+    if(q.unit==='year') return { level:'year', year:p.y };
+    return daysScope(q.start,q.end);
+  }
+  /**
+   * The rows a query is about in scope r:
+   *   list  the spending counted, before refunds
+   *   off   refund rows taken off the total (only without a category, merchant or projects)
+   *   named refund rows of the merchant, mentioned and not taken off
+   *   left  project rows left out of daily spending
+   * An account keeps only its own rows of each. `rows` is what the total adds up.
+   */
+  function askSubject(q,r){
+    function mine(t){ return !q.account||sameBank(t.bank,q.account); }
+    function shop(t){ return String(t.merchant||'').toLowerCase().indexOf(q.merchant.toLowerCase())>=0; }
+    function pick(test){ return TXNS.filter(function(t){ return inScope(t,r)&&mine(t)&&test(t); }); }
+    var out={ list:[], off:[], named:[], left:[] };
+    if(q.merchant){
+      out.list=pick(function(t){ return isConsumption(t)&&shop(t)&&(!q.category||catOf(t)===q.category); });
+      out.named=pick(function(t){ return isRefund(t)&&shop(t); });
+    }
+    else if(q.category) out.list=pick(function(t){ return isConsumption(t)&&catOf(t)===q.category; });
+    else if(q.projects) out.list=pick(function(t){ return isConsumption(t)&&isProjectCat(t.cat); });
+    else {
+      out.list=dailyOf(r).list.filter(mine); out.off=pick(isRefund);
+      out.left=pick(function(t){ return isConsumption(t)&&isProjectCat(t.cat); });
+    }
+    out.rows=out.list.concat(out.off); out.total=sum(out.list)-sum(out.off);
+    return out;
+  }
+  function askSpan(q){
+    if(q.unit==='all') return '全部期間';
+    var p=dayOf(q.start), here=p.y===NOW.year, now=ymKey(NOW.year,NOW.month), k=ymKey(p.y,p.m), week=mondayOf(todayKey());
+    if(q.unit==='day') return dayName(p.y,p.m,p.d);
+    if(q.unit==='week'&&q.start===week) return '這週';
+    if(q.unit==='week'&&q.start===addDays(week,-7)) return '上週';
+    if(q.unit==='month') return k===now?'這個月':k===addMonths(now,-1)?'上個月':(here?'':p.y+' 年 ')+p.m+' 月';
+    if(q.unit==='year') return here?'今年':p.y===NOW.year-1?'去年':p.y+' 年';
+    return daySpan(q.start,q.end)+' ';
+  }
+  /** What the question is about, after its period: '的飲食', '用富邦的日常支出'. `plain` for daily spending. */
+  function askAbout(q,plain){
+    return (q.account?'用'+q.account:'')+(q.merchant?'在店名含「'+q.merchant+'」的店'+(q.category?'的'+q.category:'')
+      :q.category?'的'+q.category:q.projects?'的專案支出':plain);
+  }
+  /** What a figure leaves out or takes in, said only when there is any. */
+  function askNotes(q,s){
+    var out='';
+    if(s.off.length) out+='已扣掉退款 '+money(sum(s.off))+'。';
+    if(s.named.length) out+='另有退款 '+money(sum(s.named))+'，沒有扣掉。';
+    if(s.left.length) out+='專案 '+money(sum(s.left))+' 不算在內。';
+    if(q.merchant&&s.list.some(function(t){ return isProjectCat(t.cat); })) out+='含專案。';
+    return out;
+  }
+  /**
+   * The two spans a comparison looks at, by date alone: { from, to, later, prevFrom, prevTo, running,
+   * shortDays }. A running week, month or year is counted up to today against the same stretch of the
+   * one before; `later` is the end of the unit then, whose rows after today are left out. A unit is
+   * finished on its last day; a day that is today is always compared with the whole of yesterday.
+   */
+  function compareSpans(q){
+    var today=todayKey(), p=dayOf(q.start), running=q.unit!=='range'&&q.unit!=='day'&&q.start<=today&&q.end>today;
+    var out={ from:q.start, to:running?today:q.end, later:running?q.end:null, running:running, shortDays:0 };
+    if(q.unit==='month'){
+      var before=addMonths(ymKey(p.y,p.m),-1), b=before.split('-'), dim=daysInMonth(+b[0],+b[1]), d=running?Math.min(NOW.day,dim):dim;
+      if(running&&NOW.day>dim) out.shortDays=dim;
+      out.prevFrom=before+'-01'; out.prevTo=before+'-'+('0'+d).slice(-2);
+    } else if(q.unit==='year'){
+      var y=p.y-1;
+      out.prevFrom=y+'-01-01';
+      out.prevTo=running?ymKey(y,NOW.month)+'-'+('0'+Math.min(NOW.day,daysInMonth(y,NOW.month))).slice(-2):y+'-12-31';
+    } else {
+      var n=q.unit==='week'?7:Math.round((Date.parse(q.end)-Date.parse(q.start))/86400000)+1;
+      out.prevFrom=addDays(out.from,-n); out.prevTo=addDays(out.to,-n);
+    }
+    return out;
+  }
+  /** The date of the oldest row, whatever it is about; null without rows. A row kept from before the
+   *  loaded months says nothing about them. */
+  function oldestDay(){
+    var first=null;
+    TXNS.forEach(function(t){ if(t.y&&t.m&&t.d&&!t._kept){ var k=dayKeyOf(t); if(first===null||k<first) first=k; } });
+    return first;
+  }
+  /** Both sides of a comparison; null while it needs the whole history. `edge`: 'none' when the records
+   *  start after the earlier period, 'part' when they start within it. */
+  function comparePair(q){
+    var sp=compareSpans(q), oldest=oldestDay();
+    if(!HISTORY.complete&&(!keyCovered(sp.prevFrom.slice(0,7))||!oldest||sp.prevFrom<oldest)) return null;
+    var cur=askSubject(q,daysScope(sp.from,sp.to)), prev=askSubject(q,daysScope(sp.prevFrom,sp.prevTo));
+    return { spans:sp, cur:cur, prev:prev, oldest:oldest, edge:!oldest||sp.prevTo<oldest?'none':sp.prevFrom<oldest?'part':null,
+      later:sp.later?askSubject(q,daysScope(addDays(sp.to,1),sp.later)):null };
+  }
+  /** '多 28%', '少 5%', '差不多'; '' when a percentage would mean nothing. */
+  function changeText(pair){
+    if(pair.edge||!(pair.prev.total>0)) return '';
+    var d=Math.round((pair.cur.total-pair.prev.total)/pair.prev.total*100);
+    return Math.abs(d)<=5?'差不多':(d>0?'多 ':'少 ')+Math.abs(d)+'%';
+  }
+  function edgeText(pair){
+    return pair.edge==='none'?'沒有更早的資料可比。':pair.edge==='part'?'資料從 '+pair.oldest.replace(/-0?/g,'/')+' 才開始，前期不完整。':'';
+  }
+  /** Whether every row a query needs is on the page: its own period, and for the month end and the
+   *  subscriptions the months those read. comparePair and the baseline tell for themselves. */
+  function askCovered(q){
+    if(HISTORY.complete) return true;
+    if(q.unit==='all'||!keyCovered(q.start.slice(0,7))) return false;
+    return q.kind==='pace'||q.kind==='subscriptions'?!scopeNeedsHistory(askScope(q)):true;
+  }
+  /** A follow-up question with the query it stands for. `more` changes the query. */
+  function askNext(text,q,more){
+    var next={ kind:q.kind, unit:q.unit, start:q.start, end:q.end, category:q.category, merchant:q.merchant, account:q.account, projects:q.projects, count:null };
+    for(var k in more) next[k]=more[k];
+    return { text:text, query:next };
+  }
+  /** The same question about this month, or about last month when it was this one. */
+  function nextMonth(q){
+    var now=ymKey(NOW.year,NOW.month), cur=q.unit==='month'&&q.start.slice(0,7)===now, k=cur?addMonths(now,-1):now, p=k.split('-');
+    return askNext(cur?'那上個月呢？':'那這個月呢？',q,{ unit:'month', start:k+'-01', end:k+'-'+('0'+daysInMonth(+p[0],+p[1])).slice(-2), count:q.count });
+  }
+  /**
+   * The answer to a query: { text, bars:[{ name, amount, color }], rows, total, title, next }, or null
+   * while it needs rows that are not loaded. `rows` are exactly the rows counted in `total`.
+   * Follow-ups never name a merchant from the ledger: tapping one sends its text to Gemini. They add no
+   * more than the category names, which are sent anyway.
+   */
+  function askAnswer(q){
+    if(!askCovered(q)) return null;
+    var r=askScope(q), when=askSpan(q), s=askSubject(q,r), next=[], line=when+askAbout(q,'的日常支出');
+    var where=askNext(when+askAbout(q,'')+'都花在哪幾家？',q,{ kind:'top_merchant' });
+    function answer(text,rows,total,title,bars){ return { text:text, rows:rows, total:total, title:title.trim(), bars:(bars||[]).slice(0,5), next:next.slice(0,2) }; }
+    function bars(items,color){ return items.map(function(x){ return { name:x.name, amount:x.total, color:color(x.name) }; }); }
+    function accent(){ return '#a9bae4'; }
+    if(q.kind==='pace'){
+      var dly=dailyOf(r), end=monthEnd(r,monthTotals(),dly), base=end.base;
+      if(base==='wait') return null;
+      var value=end.est==null?dly.total:end.est, known=!!(base&&base.ref>0), lead='';
+      if(known) lead=end.est==null?(value>base.ref?'超過了。':'沒有超過。'):(value>base.ref?'有可能超過。':'照目前的速度不會超過。');
+      next=[askNext('這個月哪裡花最多？',q,{ kind:'top_category' }), askNext('這個月最大的三筆？',q,{ kind:'largest', count:3 })];
+      return answer(lead+'這個月的日常支出是 '+money(dly.total)+'，'+(end.est==null?'':'預估月底 '+money(end.est)+'，')+compareText(value,base)
+        +(known?'（'+money(base.ref)+'）':'')+'。'+askNotes(q,s),s.rows,s.total,'這個月的日常支出');
+    }
+    if(q.kind==='income'){
+      var inc=incomeOf(r,dailyOf(r)).list.filter(function(t){ return (!q.account||sameBank(t.bank,q.account))&&(!q.category||catOf(t)===q.category); });
+      next=[nextMonth(q)]; line=when+(q.account?q.account:'')+(q.category?'的'+q.category:'')+'的收入';
+      if(!inc.length) return answer(line+'沒有紀錄。',[],0,line);
+      return answer(line+'是 '+money(sum(inc))+'，共 '+inc.length+' 筆。',inc,sum(inc),line,bars(rankBy(inc,catOf),function(){ return '#8fc4a8'; }));
+    }
+    if(q.kind==='subscriptions'){
+      var subs=chargedSubs(r), subTotal=sum(subs.list);
+      next=[nextMonth(q)]; line=when+'的定期訂閱';
+      if(!subs.list.length) return answer(line+'沒有扣款。',[],0,line);
+      return answer(line+'扣了 '+money(subTotal)+'，共 '+subs.list.length+' 筆。',subs.list,subTotal,line,bars(subs.ranked,accent));
+    }
+    if(q.kind==='compare') return compareAnswer(q,s,answer,where);
+    if(q.kind==='top_category'){
+      var cats=rankBy(s.list,catOf), top=cats[0];
+      if(!top) return emptyAnswer();
+      next=[askNext(when+(q.account?'用'+q.account:'')+'的'+top.name+'都花在哪幾家？',q,{ kind:'top_merchant', category:top.name }), nextMonth(q)];
+      return answer(when+askAbout(q,'')+'花最多的是'+top.name+'，'+money(top.total)+'，占日常支出的 '+shares(cats.map(function(x){ return x.total; }))[0]+'%。'
+        +(s.left.length?'專案 '+money(sum(s.left))+' 不算在內。':''),s.list.filter(function(t){ return catOf(t)===top.name; }),top.total,when+askAbout(q,'')+'的'+top.name,bars(cats,catColor));
+    }
+    if(q.kind==='top_merchant'){
+      var all=q.category||q.projects?s.list:s.list.concat(s.left), shops=rankShops(all), first=shops[0];
+      if(!first) return emptyAnswer();
+      next=[askNext(when+askAbout(q,'')+'最大的三筆？',q,{ kind:'largest', count:3 }), nextMonth(q)];
+      return answer(when+askAbout(q,'')+'花最多的店家是'+first.name+'，'+money(first.total)+'。'+(all.some(function(t){ return isProjectCat(t.cat); })&&!q.projects?'含專案。':''),
+        all.filter(function(t){ return shopOf(t)===first.name; }),first.total,when+first.name,bars(shops,accent));
+    }
+    if(!s.rows.length) return emptyAnswer();
+    if(q.kind==='largest'){
+      var big=s.list.slice().sort(function(a,b){
+        var ka=dayKeyOf(a)+(a.hm||''), kb=dayKeyOf(b)+(b.hm||''), ia=String(a.rowId||a.id), ib=String(b.rowId||b.id);
+        return (b.amount-a.amount)||(ka===kb?0:ka<kb?1:-1)||(ia<ib?-1:ia>ib?1:0);
+      }).slice(0,q.count);
+      if(!big.length) return emptyAnswer();
+      next=[nextMonth(q)];
+      return answer(line+'最大的 '+big.length+' 筆，合計 '+money(sum(big))+'。'+askNotes(q,{ off:[], named:s.named.concat(s.off), left:s.left, list:big }),
+        big,sum(big),line+'最大的 '+big.length+' 筆',big.map(function(t){ return { name:shopOf(t)+' · '+dayName(t.y,t.m,t.d), amount:t.amount, color:accent() }; }));
+    }
+    // total. A finished month is also set against the month before it.
+    var text=line+(q.category||q.merchant?'花了 ':'是 ')+money(s.total)+'，共 '+s.list.length+' 筆'+(s.list.length&&!s.off.length?'，平均一筆 '+money(s.total/s.list.length):'')+'。'+askNotes(q,s);
+    if(q.unit==='month'&&q.end<=todayKey()){
+      var pair=comparePair(q), change; if(!pair) return null;
+      change=changeText(pair);
+      text+=pair.edge?edgeText(pair):change?(change==='差不多'?'和前一個月差不多。':'比前一個月'+change+'。'):'';
+    }
+    next=q.merchant?[nextMonth(q)]:[where,nextMonth(q)];
+    return answer(text,s.rows,s.total,line);
+
+    function emptyAnswer(){
+      next=[nextMonth(q)];
+      return answer(line+'沒有支出紀錄。'+askNotes(q,s),[],0,line);
+    }
+  }
+  function compareAnswer(q,s,answer,where){
+    var pair=comparePair(q); if(!pair) return null;
+    var sp=pair.spans, cur=pair.cur, prev=pair.prev, today=q.unit==='day'&&q.start===todayKey(), when=askSpan(q), about=askAbout(q,'的日常支出');
+    var unitName={ week:'上週', month:'上個月', year:'去年' }[q.unit];
+    var before=sp.running?unitName+(sp.shortDays?'':'同期'):askSpan({ unit:q.unit, start:sp.prevFrom, end:sp.prevTo }).trim(), now=when.trim()+(sp.running?'到今天':'');
+    var text=now+about+'是 '+money(cur.total), change=changeText(pair);
+    if(pair.edge==='none') text+='。'+edgeText(pair);
+    else text+='，'+before+'是 '+money(prev.total)+(change?'，'+change:'')+'。'+edgeText(pair);
+    if(today) text+='今天還沒結束。';
+    if(sp.shortDays) text+=unitName+'只有 '+sp.shortDays+' 天，用整個月來比。';
+    if(sp.running&&q.unit==='month'&&!pair.edge) text+='上個月整個月是 '+money(askSubject(q,askScope({ unit:'month', start:sp.prevFrom })).total)+'。';
+    text+=askNotes(q,{ off:cur.off, named:cur.named, left:cur.left, list:cur.list.concat(prev.list) });
+    if(pair.later&&pair.later.rows.length) text+='另有 '+pair.later.rows.length+' 筆日期在今天之後，共 '+money(pair.later.total)+'，沒有列入比較。';
+    var a=answer(text,cur.rows,cur.total,now+about,pair.edge==='none'?[]:[{ name:now, amount:cur.total, color:'#a9bae4' },{ name:before, amount:prev.total, color:'#a9bae4' }]);
+    a.next=q.merchant?[]:[where];
+    return a;
+  }
+
+  // ---------- AI: the conversation ----------
+  // Lives until the page is closed; nothing of it is stored. One question is out at a time.
+  // An item: { q, state, prev, query, reason }, state 'wait', 'done', 'fail', 'no' (cannot be answered)
+  // or 'date' (the page is older than today); prev is the query the question may follow on.
+  var ASK_MAX=100, ASK={ items:[], prev:null, seq:0 }, askComposing=false;
+  var ASK_IDEAS=['這個月哪裡花最多？','上個月吃飯花了多少？','今年最大的三筆是什麼？','這個月會超過平常嗎？'];
+  var ASK_FAIL={ nokey:'還沒有設定 Gemini 金鑰，現在無法回答。', network:'連線失敗，沒有得到回答。', quota:'Gemini 的用量已經到上限，請稍後再試。',
+    service:'Gemini 暫時無法使用，請稍後再試。', invalid:'這次沒有看懂問題，請重試，或換個說法。', names:'帳戶或類別的名稱太多或太長，無法送出問題。',
+    question:'這個問題無法送出。', previous:'上一題的條件已經不能用了，請把問題說完整。' };
+  function askBusy(){ return ASK.items.some(function(m){ return m.state==='wait'; }); }
+  /** Send a question. False, with nothing sent, when one is still out or it is empty or too long. */
+  function ask(text){
+    var q=String(text||'').trim();
+    if(!q||askBusy()||!dataReady()) return false;
+    if(Array.from(q).length>ASK_MAX){ toast('問題最長 '+ASK_MAX+' 個字', true); return false; }
+    var item={ q:q, prev:ASK.prev }; ASK.items.push(item); sendAsk(item);
+    return true;
+  }
+  function sendAsk(item){
+    var seq=ASK.seq;
+    item.state='wait'; item.reason=null;
+    function settle(state,reason){ item.state=state; item.reason=reason||null; render(); sayAnswer(item); showNewest(); }
+    google.script.run
+      .withSuccessHandler(function(res){
+        if(seq!==ASK.seq) return;                       // 清除對話 was pressed meanwhile
+        if(!res||!res.today) settle('fail',(res&&res.reason)||'service');
+        // 今天 and 這個月 of the server and of this page are not the same any more.
+        else if(res.today!==todayKey()){ ASK.prev=null; settle('date'); }
+        else if(res.ok&&res.query){ item.query=ASK.prev=res.query; settle('done'); }
+        else if(res.reason==='unsupported') settle('no');
+        else { if(res.reason==='previous') item.prev=ASK.prev=null; settle('fail',res.reason); }
+      })
+      .withFailureHandler(function(){ if(seq===ASK.seq) settle('fail','network'); })
+      .askLedger(JSON.stringify({ question:item.q, categories:distinctCats().filter(function(c){ return c!=='退款'; }),
+        projects:PROJECTS.map(function(p){ return p.name; }), accounts:distinctBanks(), previous:item.prev }));
+    render(); showNewest();
+  }
+  function clearAsk(){ ASK={ items:[], prev:null, seq:ASK.seq+1 }; render(); }
+  function submitAsk(){
+    var el=document.getElementById('ask'); if(!ask(el.value)) return;
+    el.value=''; paintSend();
+  }
+  /** Read a settled answer out without announcing the whole conversation again. */
+  function sayAnswer(item){
+    var a=item.state==='done'?askAnswer(item.query):null, el=document.getElementById('ai-live');
+    if(el) el.textContent=item.state==='done'?(a?a.text:historyWaitText()):askPlain(item);
+  }
+  /** Bring the newest message into view: the page on a phone, the chat card on a wide screen. */
+  function showNewest(){
+    if(state.tab!=='ai'||state.search||sheetOpen()||!ASK.items.length) return;
+    var box=document.getElementById('ai-scroll'), root=document.documentElement;
+    if(wideScreen()) box.scrollTop=box.scrollHeight;
+    else if(root&&window.scrollTo) window.scrollTo(0,root.scrollHeight);
+  }
+  function askChip(text){ return '<button type="button" class="ai-chip" data-ask="'+esc(text)+'">'+esc(text)+'</button>'; }
+  /** The words of an item without an answer. None of them holds a figure. */
+  function askPlain(m){
+    return m.state==='wait'?'正在看你的帳…':m.state==='date'?'日期已經變了，請重新開啟這個頁面。':m.state==='no'?'這個問題我還不會回答。可以試試這些：'
+      :Object.prototype.hasOwnProperty.call(ASK_FAIL,m.reason)?ASK_FAIL[m.reason]:ASK_FAIL.service;
+  }
+  function askItem(m,i){
+    var last=i===ASK.items.length-1, chips='', body, a=m.state==='done'?askAnswer(m.query):null;
+    if(a){
+      var top=a.bars.reduce(function(x,b){ return Math.max(x,b.amount); },0);
+      body='<p class="num">'+esc(a.text)+'</p>';
+      if(a.bars.length) body+='<div class="ai-bars">'+a.bars.map(function(b){
+        return '<div><div class="ai-bar"><span>'+esc(b.name)+'</span><b class="num">'+money(b.amount)+'</b></div><div class="ai-track"><i style="width:'
+          +(top>0?Math.max(0,b.amount)/top*100:0).toFixed(1)+'%;background:'+b.color+'"></i></div></div>';
+      }).join('')+'</div>';
+      if(a.rows.length) body+='<button type="button" class="ai-rows num" data-askrows="'+i+'">看這 '+a.rows.length+' 筆</button>';
+      if(last) chips=a.next.map(function(n){ return askChip(n.text); }).join('');
+    } else if(m.state==='done') body='<p class="muted num">'+(HISTORY.failed?'完整歷史載入失敗，目前只有 '+historyFromText()+' 起的交易。':historyWaitText())+'</p>'+historyRetry();
+    else {
+      body='<p class="'+(m.state==='wait'?'muted ai-wait':'')+'">'+askPlain(m)+'</p>';
+      if(m.state==='fail'&&last) body+='<button type="button" class="retry" data-askretry="'+i+'">重試</button>';
+      if(m.state==='no'&&last) chips=ASK_IDEAS.slice(0,2).map(askChip).join('');
+    }
+    return '<div class="ai-item"><div class="ai-q">'+esc(m.q)+'</div><div class="ai-a"><span class="ai-i">'+svgIcon(IC_AI)+'</span><div class="ai-b">'+body+'</div></div></div>'
+      +(chips?'<div class="ai-chips">'+chips+'</div>':'');
+  }
+  function askPanel(){
+    var head='<div class="ai-h"><h2>問問你的帳</h2>'+(ASK.items.length?'<button type="button" class="linkbtn" data-askclear>清除對話</button>':'')+'</div>';
+    if(!dataReady()) return head+firstLoadPanel();
+    if(ASK.items.length) return head+ASK.items.map(askItem).join('');
+    return head+'<div class="group ai-ideas">'+ASK_IDEAS.map(function(t){ return '<button type="button" data-ask="'+t+'"><span>'+t+'</span>'+svgIcon(IC_NEXT,16)+'</button>'; }).join('')+'</div>';
+  }
+  /** Draw the page. The field is mounted once and never rewritten; each part only when it changed. */
+  var AI_HTML={};
+  function paintAi(){
+    var on=state.tab==='ai', page=document.getElementById('ai'); if(!page) return;
+    page.hidden=!on;
+    [['ai-week',on?weeklyCard():''],['ai-talk',on?askPanel():'']].forEach(function(x){
+      if(AI_HTML[x[0]]!==x[1]) document.getElementById(x[0]).innerHTML=AI_HTML[x[0]]=x[1];
+    });
+    paintSend();
+  }
+  function paintSend(){
+    var b=document.getElementById('ask-send'), a=document.getElementById('ask');
+    if(b&&a) b.disabled=!String(a.value||'').trim()||askBusy()||!dataReady();
+  }
+  /** Enter sends, except the one that ends a composition: Safari sends that key after compositionend. */
+  function askKeydown(e){
+    if(e.key!=='Enter') return;
+    e.preventDefault();
+    if(!askComposing&&!isImeKeyEvent(e)) submitAsk();
+  }
+  /** How far above the bottom of the window the field stands: the bottom bar, or what the keyboard
+   *  covers when that is more. `visible` and `offset` are the visual viewport's height and top. */
+  function askBottom(windowHeight,visible,offset,bar){ return Math.max(bar,Math.round(windowHeight-visible-offset)); }
+  function placeAsk(){
+    var v=window.visualViewport, nav=document.getElementById('bottom-bar'), style=document.body&&document.body.style;
+    if(!style||!style.setProperty||!nav) return;
+    var bar=nav.offsetHeight||0;
+    // Zoomed in, the visible part says nothing about a keyboard.
+    style.setProperty('--ask-bottom',(v&&!(v.scale>1.01)?askBottom(window.innerHeight,v.height,v.offsetTop,bar):bar)+'px');
   }
 
   // ---------- 搜尋 ----------
@@ -1668,8 +2143,8 @@
   }
 
   // ---------- sheets: a list of rows, and the one editor ----------
-  /** The rows and texts of the open list: a day, a category or project in a period, 收入來源 or
-   *  最近記過的. Null when none is open. */
+  /** The rows and texts of the open list: a day, a category or project in a period, 收入來源,
+   *  最近記過的, or what an answer or an observation on the AI page counts. Null when none is open. */
   function listModel(){
     if(openHeatDay){
       var p=openHeatDay.split('-'), y=+p[0], m=+p[1], d=+p[2];
@@ -1681,6 +2156,16 @@
     if(!openList) return null;
     if(openList.kind==='recent') return { title:'最近記過的', sub:'最近 '+INBOX_DONE_DAYS+' 天，記錯可以放回待記帳', back:true, full:true,
       rows:TXNS.filter(function(t){ return t.posted&&daysAgo(t)<=INBOX_DONE_DAYS; }).sort(newestFirst) };
+    // The rows behind an answer come from its query, run again: the list and the text cannot differ.
+    if(openList.kind==='ask'){
+      var a=askAnswer(openList.query), got=a?a.rows.slice():[];
+      if(openList.query.kind!=='largest') got.sort(newestFirst);
+      return { title:a?a.title:'', rows:got, full:true, sub:a?(got.length?got.length+' 筆 · $'+fmt(a.total):'沒有交易'):historyWaitText() };
+    }
+    if(openList.kind==='week'){
+      var o=WEEKLY.obs[openList.i], found=weeklyRows(openList.i).sort(newestFirst), span=daySpan(WEEKLY.start,WEEKLY.end);
+      return { title:o.cat||'每週消費回顧', rows:found, full:true, sub:span+' · '+(found.length?found.length+' 筆 · $'+fmt(sum(found)):'已經沒有這些交易') };
+    }
     var r=resolveScope(openList.key), inc=openList.kind==='income';
     var list=TXNS.filter(function(t){ return inScope(t,r)&&(inc?isIncome(t):isConsumption(t)&&t.cat===openList.name); }).sort(newestFirst);
     return { title:inc?'收入來源':openList.name, rows:list, full:true, income:inc,
@@ -3724,24 +4209,28 @@
     if(document.body) document.body.style.overflow=(sheet||state.search)?'hidden':'';
     var bar=document.getElementById('undoBar'); if(bar&&bar.classList) bar.classList[edit||add?'add':'remove']('up');
   }
-  var PAGES=[['home','首頁',IC_HOME],['analysis','總覽',IC_OVER],['trend','趨勢',IC_TREND]];
-  /** The page frame, mounted once: header, page body, bottom bar, the search page and sheets. Every
-   *  [data-search] opens search; the 搜尋 slots among the pages are no page, so never the current one. */
+  // key, label of its button, icon and, where it differs from the label, the page title.
+  var PAGES=[['home','首頁',IC_HOME],['analysis','總覽',IC_OVER],['trend','趨勢',IC_TREND],['ai','AI',IC_AI,'AI 總覽']];
+  /** The page frame, mounted once: header, page body, bottom bar, the search page and sheets. */
   function mountShell(){
     if(document.getElementById('dashboard-content')) return;
     var settingsIcon='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
     var tabs=PAGES.map(function(p){ return '<button type="button" data-tab="'+p[0]+'">'+svgIcon(p[2],24)+'<span>'+p[1]+'</span></button>'; });
-    SHEET_HTML={}; SEARCH_HTML='';
+    SHEET_HTML={}; SEARCH_HTML=''; AI_HTML={};
     document.getElementById('app').innerHTML='<div id="shell"><div class="page">'
       +'<header class="top"><div><h1 id="page-title"></h1><div class="page-sync" id="page-sync" aria-live="polite"></div></div>'
-      +'<div class="top-acts"><nav class="pills" aria-label="主要頁面">'+PAGES.map(function(p){ return '<button type="button" data-tab="'+p[0]+'">'+p[1]+'</button>'; }).join('')+'<button type="button" data-search>搜尋</button></nav>'
+      +'<div class="top-acts"><nav class="pills" aria-label="主要頁面">'+PAGES.map(function(p){ return '<button type="button" data-tab="'+p[0]+'">'+p[1]+'</button>'; }).join('')+'</nav>'
       +'<button type="button" class="iconbtn" data-search aria-label="搜尋交易" title="搜尋交易">'+svgIcon(IC_FIND,20)+'</button>'
       +sheetLink()+'<button type="button" class="iconbtn" id="settings-open" data-settings aria-label="開啟設定" title="設定">'+settingsIcon+'</button>'
       +'<button type="button" class="topadd" data-add>'+svgIcon(IC_PLUS,18)+'新增</button></div></header>'
       +'<div id="load-note"></div>'
       +'<div id="dashboard-controls"></div>'
-      +'<div class="body-grid"><div class="home-side"><div id="home-card"></div><div id="home-add"></div></div><div id="dashboard-content"></div></div></div>'
-      +'<nav class="bottom" aria-label="主要頁面">'+tabs[0]+tabs[1]+'<button type="button" class="addfab" data-add aria-label="新增交易">'+svgIcon(IC_PLUS,28)+'</button>'+tabs[2]+'<button type="button" data-search>'+svgIcon(IC_FIND,24)+'<span>搜尋</span></button></nav></div>'
+      +'<div class="body-grid"><div class="home-side"><div id="home-card"></div><div id="home-add"></div></div><div id="dashboard-content"></div></div>'
+      +'<div class="ai" id="ai" hidden><div id="ai-week"></div><section class="ai-chat" aria-label="問問你的帳"><div class="ai-scroll" id="ai-scroll"><div id="ai-talk" tabindex="-1"></div></div>'
+      +'<form class="ai-form" id="ai-form"><div class="ai-field"><input id="ask" type="text" aria-label="問你的帳" placeholder="例如：上個月吃飯花了多少？" autocomplete="off" enterkeyhint="send">'
+      +'<button type="button" id="ask-send" aria-label="送出問題">'+svgIcon(IC_SEND,20)+'</button></div></form>'
+      +'<div class="ai-live" id="ai-live" role="status" aria-live="polite"></div></section></div></div>'
+      +'<nav class="bottom" id="bottom-bar" aria-label="主要頁面">'+tabs[0]+tabs[1]+'<button type="button" class="addfab" data-add aria-label="新增交易">'+svgIcon(IC_PLUS,28)+'</button>'+tabs[2]+tabs[3]+'</nav></div>'
       +'<div class="search-page" id="search" role="dialog" aria-modal="true" aria-label="搜尋交易" hidden><div class="search-top">'
       +'<button type="button" class="iconbtn" id="search-close" aria-label="關閉搜尋">'+svgIcon(IC_PREV,24)+'</button>'
       +'<div class="search-field"><input class="search" id="q" type="search" placeholder="店家、類別或金額" aria-label="搜尋交易" value="'+esc(state.q)+'" spellcheck="false" autocomplete="off">'
@@ -3761,6 +4250,19 @@
     var x=document.getElementById('search-clear');
     x.onmousedown=function(e){ e.preventDefault(); };   // the press leaves the focus in the field
     x.onclick=function(){ clearSearch(); q.focus({ preventScroll:true }); };
+    var a=document.getElementById('ask');
+    a.oninput=paintSend;
+    a.onkeydown=askKeydown;
+    a.oncompositionstart=function(){ askComposing=true; };
+    a.oncompositionend=function(){ askComposing=false; };
+    a.onfocus=placeAsk;
+    a.onblur=function(){ askComposing=false; placeAsk(); };
+    // A keyboard's own send key submits the form without an Enter key event.
+    document.getElementById('ai-form').onsubmit=function(e){ e.preventDefault(); if(!askComposing) submitAsk(); };
+    var send=document.getElementById('ask-send');
+    send.onmousedown=function(e){ e.preventDefault(); };   // the press leaves the focus in the field
+    send.onclick=submitAsk;
+    placeAsk();
   }
   /** The line under the title: how fresh the figures are. */
   function syncText(){
@@ -3783,15 +4285,16 @@
     if(app.setAttribute) app.setAttribute('data-tab',tab);
     document.getElementById('page-title').textContent=tab==='home'
       ?NOW.month+' 月 '+NOW.day+' 日 週'+DOW[new Date(NOW.year,NOW.month-1,NOW.day).getDay()]
-      :PAGES.filter(function(p){ return p[0]===tab; })[0][1];
+      :PAGES.filter(function(p){ return p[0]===tab; }).map(function(p){ return p[3]||p[1]; })[0];
     document.getElementById('page-sync').textContent=syncText();
     // Settings shows and writes the lists of the sheet, so it waits for them.
     document.getElementById('settings-open').disabled=!ready;
     put('load-note',loadNote());
     put('dashboard-controls',ready&&(tab==='analysis'||tab==='trend')?periodControls():'');
     put('home-card',tab==='home'?homeCard():'');
-    put('dashboard-content',tab==='home'?pendingSection():!ready?firstLoadPanel()
+    put('dashboard-content',tab==='ai'?'':tab==='home'?pendingSection():!ready?firstLoadPanel()
       :tab==='analysis'?overviewTab():trendTab());
+    paintAi();
     paintSearch();
     paintSheet('sheet-list',listSheet());
     paintSheet('sheet-edit',editSheet());
@@ -3866,6 +4369,13 @@
     }; });
     app.querySelectorAll('[data-incsrc]').forEach(function(b){ b.onclick=function(){ openRowList(function(){ openList={ kind:'income', key:state.scope }; }); }; });
     app.querySelectorAll('[data-recent]').forEach(function(b){ b.onclick=function(){ openRowList(function(){ openList={ kind:'recent' }; }); }; });
+    // The pressed control is replaced by the repaint: the conversation takes the focus, never the field.
+    function talk(run){ return function(){ run(this); var el=document.getElementById('ai-talk'); if(el.focus) el.focus({ preventScroll:true }); }; }
+    app.querySelectorAll('[data-ask]').forEach(function(b){ b.onclick=talk(function(el){ ask(el.getAttribute('data-ask')); }); });
+    app.querySelectorAll('[data-askretry]').forEach(function(b){ b.onclick=talk(function(el){ var m=ASK.items[+el.getAttribute('data-askretry')]; if(m&&!askBusy()) sendAsk(m); }); });
+    app.querySelectorAll('[data-askclear]').forEach(function(b){ b.onclick=talk(clearAsk); });
+    app.querySelectorAll('[data-askrows]').forEach(function(b){ b.onclick=function(){ var m=ASK.items[+this.getAttribute('data-askrows')]; openRowList(function(){ openList={ kind:'ask', query:m.query }; }); }; });
+    app.querySelectorAll('[data-wobs]').forEach(function(b){ b.onclick=function(){ var i=+this.getAttribute('data-wobs'); openRowList(function(){ openList={ kind:'week', i:i }; }); }; });
     app.querySelectorAll('[data-listall]').forEach(function(b){ b.onclick=function(){ LIST_ALL=true; render(); }; });
     app.querySelectorAll('[data-listclose]').forEach(function(b){ b.onclick=closeList; });
     app.querySelectorAll('[data-edit]').forEach(function(b){ b.onclick=function(){ openEditor(this.getAttribute('data-edit'),this); }; });
@@ -3971,7 +4481,7 @@
   }
   /** Open the page: 首頁 from the kept result when there is a usable one, else 載入中… as before. */
   function boot(){
-    FIRST_LOAD.kept=readKept(HOME_SNAPSHOT);
+    FIRST_LOAD.kept=readKept(HOME_SNAPSHOT); WEEKLY=readWeekly(WEEKLY_REPORT);
     if(FIRST_LOAD.kept) seedKept(FIRST_LOAD.kept);
     loadFirst();
     if(FIRST_LOAD.kept) resetAddForm(null);
@@ -4074,7 +4584,8 @@
   document.getElementById('monthpick-cancel').onclick=function(){ closeMonthPicker(false); };
   document.getElementById('monthpick-ok').onclick=function(){ closeMonthPicker(true); };
   document.addEventListener('keydown',monthPickEscape,true);
-  if(typeof window.addEventListener==='function') window.addEventListener('resize',placeAddForm);
+  if(typeof window.addEventListener==='function') { window.addEventListener('resize',placeAddForm); window.addEventListener('resize',placeAsk); }
+  if(window.visualViewport&&window.visualViewport.addEventListener) ['resize','scroll'].forEach(function(n){ window.visualViewport.addEventListener(n,placeAsk); });
   boot();
 </script>
 </body>

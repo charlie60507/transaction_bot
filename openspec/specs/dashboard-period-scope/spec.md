@@ -38,9 +38,9 @@ Switching from 年 to 月 SHALL keep the remembered month inside the selected ye
 - **WHEN** December was remembered, and the owner returns to 月 in the current year during October
 - **THEN** October is selected
 
-### Requirement: 首頁 ignores the period
+### Requirement: 首頁 and AI ignore the period
 
-首頁 SHALL NOT show the period controls. The card on 首頁 MUST always be the current month, and 待記帳 MUST NOT be filtered by the selected period.
+首頁 and AI SHALL NOT show the period controls, and a question on AI names its own period. The card on 首頁 MUST always be the current month, and 待記帳 MUST NOT be filtered by the selected period.
 
 #### Scenario: Another month selected
 

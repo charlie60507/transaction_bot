@@ -211,9 +211,10 @@ function live(opts) {
   const document = smallDocument(/<body>([\s\S]*?)<script>/.exec(source)[1]);
   const kept = opts.kept ? Buffer.from(JSON.stringify({ v: 1, d: '2026-08-31', days: [0, 70], total: 70, est: 90, base: null, pend: [],
     accounts: ['國泰'], cats: ['交通'], projects: [], baseline: { mode: 'median', amount: null } }), 'utf8').toString('base64') : '';
-  const script = extractInlineScript(source).replace('<?= now.year ?>', '2026').replace('<?= now.month ?>', '8').replace('<?= now.day ?>', '31')
-    .replace('<?= sheetUrl ?>', 'https://example.invalid/sheet').replace('<?= homeSnapshot ?>', kept);
-  const calls = [], timers = [], quiet = () => {};
+  const now = opts.now || [2026, 8, 31];
+  const script = extractInlineScript(source).replace('<?= now.year ?>', now[0]).replace('<?= now.month ?>', now[1]).replace('<?= now.day ?>', now[2])
+    .replace('<?= sheetUrl ?>', 'https://example.invalid/sheet').replace('<?= homeSnapshot ?>', kept).replace('<?= weeklyReport ?>', opts.weekly || '');
+  const calls = [], timers = [], logs = [], quiet = (...a) => { logs.push(a.map(String).join(' ')); };
   let pending = {};
   const run = new Proxy({}, { get(_, name) {
     if (name === 'withSuccessHandler') return f => { pending.success = f; return run; };
@@ -227,7 +228,7 @@ function live(opts) {
   vm.createContext(p);
   vm.runInContext(script, p);
   Object.assign(p, {
-    calls, $: id => document.getElementById(id), box: () => document.getElementById('search-results'),
+    calls, logs, $: id => document.getElementById(id), box: () => document.getElementById('search-results'),
     flush() { const now = timers.filter(t => !t.ms); now.forEach(t => { timers.splice(timers.indexOf(t), 1); t.fn(); }); },
     sent: fn => calls.filter(c => c.fn === fn), last: fn => calls.filter(c => c.fn === fn).pop(),
     /** A tap. A browser that focuses the tapped button does so first; Safari leaves the focus alone. */
@@ -250,7 +251,7 @@ function live(opts) {
     row: (id, where) => { const r = document.querySelector((where || '#search-results') + ' [data-row="' + id + '"]'); return r && r.querySelector('.tmain'); },
     isOpen: () => !p.$('search').hidden
   });
-  if (!opts.loading && !opts.kept) p.calls[0].success(payload(opts.rows || ledger()));
+  if (!opts.loading && !opts.kept) p.calls[0].success(payload(opts.rows || ledger(), opts.over));
   return p;
 }
 function payload(rows, over) {
@@ -294,11 +295,11 @@ function answer(p, change) {
 const CASES = {
   /** AC2, AC3: every way in, from every page, and the way back. */
   openAndClose() {
-    [['home', 'month'], ['analysis', '2026-03'], ['trend', '2026-03']].forEach(([tab, scope]) => {
+    [['home', 'month'], ['analysis', '2026-03'], ['trend', '2026-03'], ['ai', 'month']].forEach(([tab, scope]) => {
       const p = live();
       p.state.tab = tab; p.state.scope = scope; p.render();
       const ways = p.document.querySelectorAll('[data-search]');
-      assert.strictEqual(ways.length, 3, 'the icon and the two slots');
+      assert.deepStrictEqual(ways, [p.icon()], 'the icon in the header is the only way in');
       ways.forEach(way => [false, true].forEach(safari => {
         p.document.activeElement = p.document.body; p.window.pageYOffset = 340;
         const page = p.$('dashboard-content').innerHTML;
@@ -308,7 +309,7 @@ const CASES = {
         same(active(p), p.$('q'), 'the field has the focus when the handler returns');
         assert.deepStrictEqual([p.state.tab, p.state.scope], [tab, scope]);
         assert.strictEqual(p.$('dashboard-content').innerHTML, page, 'the page underneath stays');
-        assert.deepStrictEqual(ways.map(w => w.getAttribute('aria-pressed')), [null, null, null], 'never the current page');
+        assert.deepStrictEqual(ways.map(w => w.getAttribute('aria-pressed')), [null], 'never the current page');
         p.window.pageYOffset = 0;   // what the phone keyboard can do
         p.tap(p.$('search-close'), safari);
         assert.ok(!p.isOpen() && !p.$('shell').inert);
@@ -563,5 +564,5 @@ if (require.main === module) {
   run();
   console.log('✓ dashboard_search');
 } else {
-  module.exports = { run };
+  module.exports = { run, live };
 }

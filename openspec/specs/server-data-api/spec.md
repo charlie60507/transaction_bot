@@ -8,7 +8,7 @@ The contract between the dashboard page and its Apps Script server: the endpoint
 
 ### Requirement: Endpoint inventory
 
-The page SHALL call only `getDashboardData`, `getTxnsBefore`, `getRecentTxns`, `updateTxns`, `addTxn`, `deleteTxn`, `restoreTxn`, `saveHomeSnapshot`, `addAccountSource`, `addCategory`, `setCategoryOrder`, `setCategoryProject` and `setDailyBaseline`. Every target MUST exist, which the offline gate checks. `updateTxn` and `getAllTxns` remain for pages opened before a deploy.
+The page SHALL call only `getDashboardData`, `getTxnsBefore`, `getRecentTxns`, `updateTxns`, `addTxn`, `deleteTxn`, `restoreTxn`, `saveHomeSnapshot`, `askLedger`, `addAccountSource`, `addCategory`, `setCategoryOrder`, `setCategoryProject` and `setDailyBaseline`. Every target MUST exist, which the offline gate checks. `updateTxn` and `getAllTxns` remain for pages opened before a deploy.
 
 #### Scenario: Misspelled target
 
@@ -58,9 +58,14 @@ Every write to the sheet, from the dashboard, the Gmail import or LINE, SHALL ho
 
 ### Requirement: Aggregation stays out of the dashboard endpoints
 
-Dashboard endpoints SHALL return transactions and settings, and the page computes its own totals. The weekly report is the one server-side aggregation and MUST be served through the `Ledger` library, not to the page.
+Dashboard endpoints SHALL return transactions and settings, and the page computes its own totals. The weekly report is the one server-side aggregation and MUST be calculated only for the `Ledger` library. The page receives the kept copy of the report that was sent; the server MUST NOT calculate anything for it.
 
 #### Scenario: Change a category on the page
 
 - **WHEN** the owner changes a row's category
 - **THEN** totals are recomputed in the page without a server call for totals
+
+#### Scenario: Open the page after a weekly report
+
+- **WHEN** the owner opens the page
+- **THEN** the report kept when LINE received it is injected as it is stored
