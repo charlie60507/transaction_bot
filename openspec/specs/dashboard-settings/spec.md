@@ -4,18 +4,20 @@ The settings surface for values that outlive one transaction: accounts, categori
 
 ## Requirements
 
+
+
 ### Requirement: Settings live apart from transactions
 
-A header button SHALL open settings as a sheet with the tabs 帳戶 and 類別, starting on 帳戶. The add-transaction dialog MUST NOT create accounts or categories.
+A header button SHALL open settings as a sheet with the tabs 帳戶 and 類別, starting on 帳戶. The add form MUST NOT create accounts or categories.
 
 #### Scenario: Open settings
 
-- **WHEN** the owner presses the settings button on any tab
+- **WHEN** the owner presses the settings button on any page
 - **THEN** the sheet opens on 帳戶
 
 ### Requirement: Accounts
 
-帳戶 SHALL list the accounts the add dialog offers and let the owner add one of at most 50 characters. A name that already exists, ignoring case, MUST NOT create a second entry.
+帳戶 SHALL list the accounts the add form offers and let the owner add one of at most 50 characters. A name that already exists, ignoring case, MUST NOT create a second entry.
 
 #### Scenario: Duplicate account
 
@@ -24,12 +26,12 @@ A header button SHALL open settings as a sheet with the tabs 帳戶 and 類別, 
 
 ### Requirement: Categories and their order
 
-類別 SHALL let the owner add a category of at most 20 characters and reorder the list by dragging a handle or with the arrow keys. Each drag MUST save once, a burst of key presses saves once, and every picker follows the saved order. 未分類 is not sortable.
+類別 SHALL let the owner add a category of at most 20 characters and reorder the list by dragging a handle or with the arrow keys. Each drag MUST save once, a burst of key presses saves once, and every category grid follows the saved order. 未分類 is not sortable.
 
 #### Scenario: Drag to reorder
 
 - **WHEN** the owner drags 交通 above 飲食
-- **THEN** the order is saved once and the pickers follow it
+- **THEN** the order is saved once and the category grids follow it
 
 #### Scenario: Save fails
 
@@ -56,7 +58,7 @@ The owner SHALL be able to compare daily spending with the past twelve months' m
 
 ### Requirement: Quiet save state
 
-Settings SHALL show 儲存中…, 已儲存 or 未儲存 in the sheet itself. Escape MUST act on the topmost layer first: a picker, a drag, an open add row, then the sheet.
+Settings SHALL show 儲存中…, 已儲存 or 未儲存 in the sheet itself. Escape MUST act on the topmost layer first: the month picker, a drag, an open add row, then the sheet.
 
 #### Scenario: Escape with an add row open
 

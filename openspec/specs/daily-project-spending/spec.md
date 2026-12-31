@@ -4,6 +4,8 @@ The split between everyday spending and long-running projects such as a house or
 
 ## Requirements
 
+
+
 ### Requirement: Consumption definition
 
 Consumption SHALL mean every 支出 row plus every 轉帳 row whose category is neither blank nor 未分類. Income MUST exclude 退款, which is a refund. An uncategorised transfer counts nowhere.
@@ -20,17 +22,17 @@ Consumption SHALL mean every 支出 row plus every 轉帳 row whose category is 
 
 ### Requirement: Project categories
 
-A category SHALL count as a project only when it is listed with a start month in the settings. Its consumption MUST be left out of daily totals and shown in the 專案 card with the period's amount and a running total from its start month to the end of the period.
+A category SHALL count as a project only when it is listed with a start month in the settings. Its consumption MUST be left out of daily totals, the heatmap and the normal month, and shown in the 專案 list with the period's amount and a running total from its start month to the end of the period.
 
 #### Scenario: Project spending in a month
 
 - **WHEN** 房屋 is a project and a renovation charge lands in the month
-- **THEN** 日常支出 is unchanged and the 專案 card includes the charge
+- **THEN** 日常支出 is unchanged and the 專案 list includes the charge
 
 #### Scenario: No projects configured
 
 - **WHEN** no category is a project
-- **THEN** the 專案 card is not shown
+- **THEN** the 專案 list is not shown
 
 ### Requirement: Refunds offset daily spending
 
@@ -53,4 +55,4 @@ The baseline SHALL be either the median daily total of up to twelve complete mon
 #### Scenario: Budget chosen
 
 - **WHEN** the owner sets a monthly budget
-- **THEN** the headline is compared with the budget, and category markers still use medians
+- **THEN** the headline and the heatmap use the budget, and category marks still use medians

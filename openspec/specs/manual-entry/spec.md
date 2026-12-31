@@ -4,18 +4,25 @@ Adding a transaction by hand, for cash and accounts that send no email.
 
 ## Requirements
 
-### Requirement: Add dialog
 
-`＋ 新增` SHALL open a dialog for date, optional time, amount, type, source, merchant and category, starting on today, or on the chosen calendar day, with 未分類. Date and an amount above zero MUST be present before anything is sent.
+
+### Requirement: Add form
+
+＋ SHALL open a form for amount, type (支出, 收入 or 轉帳), category, source, merchant, date and optional time, starting on today, or on the chosen calendar day, with 未分類. A desktop 首頁 shows it beside 待記帳. A date and an amount above zero MUST be present before anything is sent.
 
 #### Scenario: Missing amount
 
 - **WHEN** the owner saves without an amount
 - **THEN** the amount is marked and nothing is sent
 
+#### Scenario: Keypad
+
+- **WHEN** the owner taps 1, 2 and 0 on the phone keypad
+- **THEN** the button reads 記下 $120
+
 ### Requirement: Source is a closed list
 
-來源 SHALL be a select of the configured accounts in their order, then every other account seen on transactions. The first MUST be preselected, or the account just created in settings. No account name is written into the page.
+來源 SHALL offer the configured accounts in their order, then every other account seen on transactions. The first MUST be preselected, or the account just created in settings. No account name is written into the page.
 
 #### Scenario: Historical account
 
@@ -24,7 +31,7 @@ Adding a transaction by hand, for cash and accounts that send no email.
 
 #### Scenario: Account just created
 
-- **WHEN** the owner creates 中信 in settings and opens the add dialog
+- **WHEN** the owner creates 中信 in settings and opens the add form
 - **THEN** 中信 is selected
 
 ### Requirement: Manual rows are posted and identified
@@ -38,7 +45,7 @@ A manual row SHALL be written as posted, with a `manual-` message id, its own `�
 
 ### Requirement: Optimistic add
 
-The new row SHALL appear at once and take the server's identity when saved. If the add fails the row MUST be removed and the failure shown. An add started from the calendar keeps its day open.
+The new row SHALL appear at once and take the server's identity when saved. 復原 deletes it again. If the add fails the row MUST be removed and the failure shown. An add started from the calendar keeps its day open.
 
 #### Scenario: Add fails
 

@@ -1,12 +1,14 @@
 ## Purpose
 
-The dashboard page as a whole: how it is served, its header, its tabs, and the states every view shares.
+The dashboard page as a whole: how it is served, its frame, its four pages, 復原, and the states every page shares.
 
 ## Requirements
 
+
+
 ### Requirement: Private full-page Web App
 
-The dashboard SHALL be served by `doGet` as one page, `ToolPanel.html`, running as the deploying user and accessible only to that user. The page MUST receive today's date in Asia/Taipei and the spreadsheet URL from the server.
+The dashboard SHALL be served by `doGet` as one page, `ToolPanel.html`, running as the deploying user and accessible only to that user. The page MUST receive today's date in Asia/Taipei, the spreadsheet URL and the kept home result from the server.
 
 #### Scenario: Owner opens the deployed URL
 
@@ -18,34 +20,81 @@ The dashboard SHALL be served by `doGet` as one page, `ToolPanel.html`, running 
 - **WHEN** the browser is in another time zone
 - **THEN** the current month and day are those of Asia/Taipei
 
-### Requirement: Three tabs
+### Requirement: Four pages
 
-The page SHALL offer the tabs `總覽`, `趨勢` and `待記帳`, opening on 總覽. Switching tabs MUST collapse open category, project and day details. There MUST be no 分析, 類別, 項目 or TAG tab.
+The page SHALL offer 首頁, 總覽, 趨勢 and 搜尋, opening on 首頁. They MUST be a bottom bar on a phone, with ＋ in its middle, and tabs in the header from 900 px. Changing the page closes open lists and the editor.
 
-#### Scenario: Switching tabs
+#### Scenario: Opening the dashboard
 
-- **WHEN** the owner switches from 總覽 with a category open to 趨勢 and back
-- **THEN** 總覽 shows with every category collapsed
+- **WHEN** the owner opens the dashboard
+- **THEN** 首頁 shows, with this month and 待記帳
 
-#### Scenario: Pending count on the tab
+#### Scenario: Changing the page
 
-- **WHEN** the full history is loaded and unposted rows exist
-- **THEN** the 待記帳 tab shows how many there are, whatever their dates
+- **WHEN** the owner opens a category on 總覽, moves to 趨勢 and back
+- **THEN** 總覽 shows with no list open
 
-### Requirement: Persistent header controls
+### Requirement: Always within reach
 
-The header SHALL show the title, the spreadsheet link, the settings button, the `＋ 新增` button and the search field on every tab. The search field MUST stay mounted while the page re-renders.
+The spreadsheet link, the settings button and ＋ SHALL be available on every page. Settings MUST wait for the first load, because it shows and writes the lists of the sheet. The frame and the search field stay mounted while the page re-renders.
 
-#### Scenario: Header on every tab
+#### Scenario: Any page
 
-- **WHEN** the owner moves between tabs
-- **THEN** the header controls remain available
+- **WHEN** the owner moves between the pages
+- **THEN** settings, the spreadsheet link and ＋ remain available
+
+#### Scenario: Before the first load
+
+- **WHEN** only the kept home result is on screen
+- **THEN** the settings button is disabled
 
 ### Requirement: Loading and error states
 
-The page SHALL show a loading message until the first data arrives. If the first load fails it MUST show the error and ask for a reload, never an empty dashboard.
+Without a kept home result the page SHALL show 載入中… until the first data arrives. A failed first load MUST show the error with 重試, never an empty dashboard. With a kept result, 重試 and the error show above every page.
 
 #### Scenario: First load fails
 
-- **WHEN** the server call fails on boot
-- **THEN** the page shows 載入失敗 with the message
+- **WHEN** the server call fails and nothing was kept
+- **THEN** the page shows 載入失敗 with the message and 重試
+
+#### Scenario: Retry
+
+- **WHEN** the owner presses 重試 and the load succeeds
+- **THEN** the page shows the data without a reload
+
+### Requirement: 復原 for five seconds
+
+Posting a row or a day, putting a row back, adding and deleting SHALL each offer 復原 for five seconds. A new action MUST take the place of the one before. A write that fails takes its 復原 away.
+
+#### Scenario: Take back a day
+
+- **WHEN** the owner posts a day of three rows and presses 復原
+- **THEN** the three rows are pending again, on the page and in the sheet
+
+#### Scenario: Too late
+
+- **WHEN** five seconds have passed
+- **THEN** 復原 is gone and the action stands
+
+### Requirement: 復原 agrees with the sheet
+
+復原 SHALL follow the write it takes back in the same queue, so that pressed before, during or after it the page and the sheet end up the same. If the 復原 fails, the page MUST show what the sheet holds and say 復原失敗.
+
+#### Scenario: Pressed while the write runs
+
+- **WHEN** the owner presses 復原 before the server has answered
+- **THEN** the reverse write follows and both end at the earlier state
+
+#### Scenario: 復原 fails
+
+- **WHEN** the reverse write is rejected after the post landed
+- **THEN** the row shows as posted again with 復原失敗
+
+### Requirement: Readable on a phone and a desktop
+
+Every page SHALL work from 390 px without sideways scrolling, with controls of at least 44 by 44 px; the bars of a chart are tall but may be narrower. Day lists, the editor and the add form MUST open as sheets that keep the page behind them out of reach.
+
+#### Scenario: Phone width
+
+- **WHEN** the page is 390 px wide
+- **THEN** nothing scrolls sideways and every control can be tapped

@@ -4,9 +4,11 @@ The contract between the dashboard page and its Apps Script server: the endpoint
 
 ## Requirements
 
+
+
 ### Requirement: Endpoint inventory
 
-The page SHALL call only `getDashboardData`, `getTxnsBefore`, `getRecentTxns`, `updateTxns`, `addTxn`, `deleteTxn`, `addAccountSource`, `addCategory`, `setCategoryOrder`, `setCategoryProject` and `setDailyBaseline`. Every target MUST exist, which the offline gate checks. `updateTxn` and `getAllTxns` remain for pages opened before a deploy.
+The page SHALL call only `getDashboardData`, `getTxnsBefore`, `getRecentTxns`, `updateTxns`, `addTxn`, `deleteTxn`, `restoreTxn`, `saveHomeSnapshot`, `addAccountSource`, `addCategory`, `setCategoryOrder`, `setCategoryProject` and `setDailyBaseline`. Every target MUST exist, which the offline gate checks. `updateTxn` and `getAllTxns` remain for pages opened before a deploy.
 
 #### Scenario: Misspelled target
 
@@ -47,7 +49,7 @@ Every row SHALL have a UUID in `交易 ID`, a column located by header name. Mis
 
 ### Requirement: Writes share one lock
 
-Every dashboard write, the Gmail import and every LINE write SHALL hold the dashboard project's script lock.
+Every write to the sheet, from the dashboard, the Gmail import or LINE, SHALL hold the dashboard project's script lock. `saveHomeSnapshot` MUST NOT take it, because it only writes its own script properties.
 
 #### Scenario: Edit during an import
 

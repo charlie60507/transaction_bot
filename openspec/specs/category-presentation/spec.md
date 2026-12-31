@@ -4,9 +4,11 @@ How categories look, so that one category is recognisable everywhere on the dash
 
 ## Requirements
 
+
+
 ### Requirement: Category icons
 
-Category lists, pickers, settings rows and category controls SHALL show an icon beside the category name. Icons MUST come from a fixed map in the page, and a category outside it gets the fallback icon.
+Transaction rows, category lists, category grids and settings rows SHALL show an icon beside the category name. Icons MUST come from a fixed map in the page, and a category outside it gets the fallback icon.
 
 #### Scenario: New category
 

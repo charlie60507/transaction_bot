@@ -4,9 +4,11 @@ The way from the dashboard to the underlying Google Sheet.
 
 ## Requirements
 
-### Requirement: Spreadsheet icon beside the title
 
-The header SHALL show a spreadsheet icon directly right of the title. It MUST be a real link that opens in a new tab, so that the dashboard stays open and modified clicks work.
+
+### Requirement: Spreadsheet icon in the header
+
+The header SHALL show a spreadsheet icon on every page. It MUST be a real link that opens in a new tab, so that the dashboard stays open and modified clicks work.
 
 #### Scenario: Open the spreadsheet
 
