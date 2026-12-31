@@ -1,7 +1,7 @@
 'use strict';
 const assert = require('assert');
 const fs = require('fs');
-const { loadFns, PANEL } = require('./extract_panel');
+const { loadFns, loadPanel, PANEL } = require('./extract_panel');
 
 function txn(bank, id) {
   return { bank: bank, id: id };
@@ -9,9 +9,9 @@ function txn(bank, id) {
 
 function run() {
   const html = fs.readFileSync(PANEL, 'utf8');
-  assert.ok(/<select id="a-source">\s*<\/select>/.test(html), '來源 must be an empty <select id="a-source">');
+  assert.ok(/<input type="hidden" id="a-source" value=""><div class="chips" id="a-sources"[^>]*><\/div>/.test(html), '來源 starts empty: its chips come from the data');
   const addOverlay = html.match(/<div class="overlay" id="addOverlay">([\s\S]*?)<div class="overlay" id="settingsOverlay">/)[1];
-  const settingsOverlay = html.match(/<div class="overlay" id="settingsOverlay">([\s\S]*?)<div class="overlay" id="delOverlay">/)[1];
+  const settingsOverlay = html.match(/<div class="overlay" id="settingsOverlay">([\s\S]*?)<div class="overlay" id="monthPickOverlay">/)[1];
   assert.ok(/data-settings/.test(html), 'dashboard header exposes Settings independently');
   assert.ok(/id="settings-account-list"/.test(settingsOverlay), 'Settings contains the account list');
   assert.ok(/id="settings-account-create"/.test(settingsOverlay), 'Settings contains account creation');
@@ -24,17 +24,8 @@ function run() {
   assert.strictEqual(html.indexOf('id="banklist"'), -1, 'banklist datalist is gone');
   assert.strictEqual(html.indexOf('id="taglist"'), -1, 'TAG datalist is gone');
 
-  const elements = {};
-  ['a-cat', 'a-date', 'a-time', 'a-source', 'a-amt', 'a-mer'].forEach(id => {
-    elements[id] = { value: '', innerHTML: '', classList: { add() {}, remove() {} } };
-  });
-  const fns = loadFns(['distinctBanks', 'isManual', 'openAddModal'], {
-    ACCOUNT_SOURCES: [],
-    PREFERRED_SOURCE: null,
-    NOW: { year: 2026, month: 9, day: 27 },
-    esc: value => String(value),
-    realCats: () => [],
-    document: { getElementById: id => id === 'addOverlay' ? { classList: { add() {} } } : elements[id] },
+  const fns = loadPanel();
+  Object.assign(fns, {
     TXNS: [
       txn('國泰', 'msg-1'),
       txn('國泰', 'msg-2'),
@@ -60,7 +51,9 @@ function run() {
   );
   fns.PREFERRED_SOURCE = '中信';
   fns.openAddModal(null);
-  assert.strictEqual(elements['a-source'].value, '中信', 'newly-added preferred source is selected when the transaction picker is populated');
+  assert.strictEqual(fns.nodes['a-source'].value, '中信', 'newly-added preferred source is selected when the transaction picker is populated');
+  assert.ok(fns.nodes['a-sources'].innerHTML.startsWith('<button type="button" data-source="中信" aria-pressed="true">中信</button><button type="button" data-source="國泰" aria-pressed="false">'),
+    'every account is one chip, in order, with the chosen one marked');
   assert.strictEqual(fns.PREFERRED_SOURCE, null, 'preferred source is consumed by the next transaction modal open');
 
   const accountInput = { value: '  中信  ', classList: { add() {}, remove() {} }, focus() {} };

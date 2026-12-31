@@ -21,7 +21,7 @@
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
-const { loadFns, extractInlineScript, extractFunction, PANEL } = require('./extract_panel');
+const { loadPage, extractInlineScript, extractFunction, PANEL } = require('./extract_panel');
 
 // Exactly the fields getAllTxns returns. Hardcoded here on purpose: if the signature is ever
 // narrowed to a subset, the per-field loop below fails on the dropped field.
@@ -85,11 +85,11 @@ function recordingRun(rec) {
 function fakeNode(value) {
   return {
     value: value === undefined ? '' : value, disabled: false, hidden: false,
-    innerHTML: '', textContent: '', classList: { add: function () {}, remove: function () {} }
+    innerHTML: '', textContent: '', classList: { add: function () {}, remove: function () {}, contains: function () { return false; } }, setAttribute: function () {}
   };
 }
 
-// Enough document for the modal paths (submitAdd, confirmDelete) and nothing more: they read
+// Enough document for the modal paths (submitAdd) and nothing more: they read
 // field values and toggle classes, and this fixture is about the mutation bookkeeping around
 // them, not their markup.
 function domStub(fields) {
@@ -102,19 +102,6 @@ function domStub(fields) {
   };
 }
 
-const PANEL_FNS = ['txnsSignature', 'adoptTxns', 'ackTxns', 'spliceAt', 'historyComplete', 'txnById', 'nextMutation', 'isStale', 'settle',
-  'refreshTxns', 'focusKey', 'focusMatches', 'focusIndex', 'repaint', 'revertTxn', 'applyEdit',
-  'ensureTextRowKey', 'textTxn', 'textRowKey', 'resolveTextRowId', 'rawDraftKey', 'draftKey',
-  'textRowLineage', 'dropTextRowState', 'reconcileTextRowIds', 'preservePendingAddRows',
-  'beginRowWrite', 'endRowWrite', 'enqueueRowWrite', 'enqueueRowWrites', 'rowWriteBlocked', 'pumpRowWrites',
-  'finishRowWrite', 'sendRowDelete', 'sendRowPatches', 'maybeRefresh', 'resumeRowWrites', 'cancelRowWrites',
-  'textDraft', 'draftValue', 'captureDraft', 'hasActiveComposition',
-  'textWriteQueue', 'textInputMatches', 'syncTextCopies', 'nextTextRequestToken',
-  'markComposition', 'releaseComposition', 'beginComposition', 'endComposition', 'cancelTextDraft', 'consumeTextCancel',
-  'isImeKeyEvent', 'handleTextKeydown', 'normalizedTextValue', 'issueTextSave', 'drainTextWrite',
-  'saveTextDraft', 'trySendRowCommit', 'commitRow', 'applySplit', 'bulkPost',
-  'submitAdd', 'openDelModal', 'confirmDelete', 'cancelDeleteIntent', 'trySendDelete', 'closeDelModal', 'closeAddModal',
-  'chargedOf', 'isSplitTxn', 'fmt'];
 
 function harness(initial, opts) {
   opts = opts || {};
@@ -124,7 +111,7 @@ function harness(initial, opts) {
   const timers = [];
   const rec = { calls: [], deletes: [], adds: [], reads: [] };
   const doc = opts.document || domStub(ADD_FORM);
-  const fns = loadFns(PANEL_FNS, {
+  const fns = loadPage({
     TXNS: serverCopy(initial || []),
     MUTATION_SEQ: 0, INFLIGHT: 0, STALE_DROPPED: false, REFRESHING: false, OLDER_FP: null,
     HISTORY: { complete: true, before: null, loadedFp: null, loading: false, failed: null },
@@ -132,7 +119,6 @@ function harness(initial, opts) {
     TEXT_CANCEL_BLURS: {}, ROW_COMMIT_INTENTS: {}, ACTIVE_COMPOSITIONS: {}, PENDING_REPAINT: false,
     COMPOSITION_FLUSH_SCHEDULED: false, TEXT_ROW_SERIAL: 0, TEXT_REMOVED_ROW_KEYS: {},
     PENDING_ADD_ROWS: {}, ROW_ACTIVE_WRITES: {}, ROW_DELETE_INTENTS: {}, ROW_WRITE_QUEUE: { active: null, items: [] },
-    pendingDelId: null, pendingDelRowKey: null, delBusy: false, openSplit: null,
     google: { script: { run: recordingRun(rec) } },
     render: function () { renders.n++; if (opts.onRender) opts.onRender(); },
     toast: function (msg, isErr) { toasts.push({ msg: msg, err: !!isErr }); },
@@ -254,8 +240,7 @@ function run() {
   const tick = harness(base);
   tick.applyEdit(base[0].id, 'posted', true);
   assert.strictEqual(tick.renders.n, 1, 'the tap itself repaints once');
-  assert.deepStrictEqual(tick.toasts.map(function (t) { return t.msg; }), ['已記帳 · 從清單移除'],
-    'the success message appears at tap time, not a round trip later');
+  assert.deepStrictEqual(tick.toasts, [], 'a successful edit raises no toast');
   assert.strictEqual(tick.calls.length, 1, 'one write call');
   assert.strictEqual(tick.reads.length, 0, 'no read while the write is out');
   tick.calls[0].success({ ok: true, results: [{ id: base[0].id, ok: true }] });
@@ -449,11 +434,11 @@ function run() {
   duplicateRekey.saveTextDraft(secondLogical, 'merchant');
   assert.strictEqual(duplicateRekey.calls[0].id, shifted[1].id,
     'the second draft writes to the second row after occurrence renumbering');
-  duplicateRekey.openDelModal(secondLogical);
-  assert.strictEqual(duplicateRekey.pendingDelRowKey, secondLogical,
+  duplicateRekey.deleteTxnRow(secondLogical);
+  assert.deepStrictEqual(Object.keys(duplicateRekey.ROW_DELETE_INTENTS), [secondLogical],
     'a delete click from stale DOM keeps targeting its logical row after occurrence renumbering');
-  assert.strictEqual(duplicateRekey.document.getElementById('d-mer').textContent, '第二列草稿',
-    'the delete confirmation describes the intended row, not the row that inherited its old id');
+  assert.strictEqual(duplicateRekey.document.getElementById('undoText').textContent, '已刪除 第二列草稿',
+    'the 復原 bar names the intended row, not the row that inherited its old id');
 
   const threeDupes = [
     row({ id: 'del|1000|100|1234|0', amount: 100, merchant: '刪除列' }),
@@ -465,9 +450,7 @@ function run() {
   const keepThird = deleteReconcile.textRowKey(threeDupes[2].id);
   deleteReconcile.captureDraft(keepSecond, 'merchant', '第二列草稿');
   deleteReconcile.captureDraft(keepThird, 'merchant', '第三列草稿');
-  deleteReconcile.pendingDelId = threeDupes[0].id;
-  deleteReconcile.pendingDelRowKey = deleteReconcile.textRowKey(threeDupes[0].id);
-  deleteReconcile.confirmDelete();
+  deleteReconcile.deleteTxnRow(deleteReconcile.textRowKey(threeDupes[0].id));
   const afterDelete = serverCopy(threeDupes.slice(1));
   afterDelete[0].id = 'del|1000|100|1234|0'; afterDelete[1].id = 'del|1000|100|1234|1';
   deleteReconcile.deletes[0].success({ ok: true, txns: afterDelete });
@@ -478,7 +461,7 @@ function run() {
   assert.strictEqual(deleteReconcile.draftValue(deleteReconcile.TXNS[0], 'merchant'), '第二列草稿');
   assert.strictEqual(deleteReconcile.draftValue(deleteReconcile.TXNS[1], 'merchant'), '第三列草稿');
 
-  // Delete is bound to the client row, not the occurrence string visible when the modal opened,
+  // Delete is bound to the client row, not the occurrence string visible when it was pressed,
   // and waits for an in-flight amount write that can renumber every duplicate in the group. The
   // write's ack carries no list any more, so the delete goes out under the row's immutable
   // 交易 ID, which an amount edit cannot change. (A legacy row without one keeps its composite id
@@ -487,9 +470,7 @@ function run() {
   const deleteAfterRekey = harness(idDupes);
   const deleteLogical = deleteAfterRekey.textRowKey(idDupes[1].id);
   deleteAfterRekey.applyEdit(deleteLogical, 'amount', 200);
-  deleteAfterRekey.pendingDelId = idDupes[1].id;
-  deleteAfterRekey.pendingDelRowKey = deleteLogical;
-  deleteAfterRekey.confirmDelete();
+  deleteAfterRekey.deleteTxnRow(deleteLogical);
   assert.strictEqual(deleteAfterRekey.deletes.length, 0, 'delete waits for the row write already in flight');
   assert.strictEqual(deleteAfterRekey.calls[0].id, 'uuid-dup-1', 'the amount write targets the immutable id');
   deleteAfterRekey.calls[0].success({ ok: true });
@@ -515,9 +496,7 @@ function run() {
   const fifoDeleteKey = fifoThenDelete.textRowKey(fifoBase[0].id);
   fifoThenDelete.applyEdit(fifoDeleteKey, 'amount', 999);
   fifoThenDelete.applyEdit(fifoDeleteKey, 'cat', '交通');
-  fifoThenDelete.pendingDelId = fifoBase[0].id;
-  fifoThenDelete.pendingDelRowKey = fifoDeleteKey;
-  fifoThenDelete.confirmDelete();
+  fifoThenDelete.deleteTxnRow(fifoDeleteKey);
   assert.strictEqual(fifoThenDelete.deletes.length, 0,
     'delete waits while the first same-row write is active and a second is queued');
   fifoThenDelete.calls[0].success({ ok: true, txns: amountOnly });
@@ -535,9 +514,7 @@ function run() {
   recordThenDelete.captureDraft(recordDeleteKey, 'merchant', '先存再刪');
   recordThenDelete.saveTextDraft(recordDeleteKey, 'merchant');
   recordThenDelete.commitRow(recordDeleteKey, true);
-  recordThenDelete.pendingDelId = base[0].id;
-  recordThenDelete.pendingDelRowKey = recordDeleteKey;
-  recordThenDelete.confirmDelete();
+  recordThenDelete.deleteTxnRow(recordDeleteKey);
   assert.strictEqual(recordThenDelete.deletes.length, 0, 'delete waits behind the active text save and queued Record');
   const savedBeforeRecord = serverCopy(base); savedBeforeRecord[0].merchant = '先存再刪';
   recordThenDelete.calls[0].success({ ok: true, txns: savedBeforeRecord });
@@ -552,9 +529,7 @@ function run() {
   newerTextThenDelete.saveTextDraft(newerTextKey, 'merchant');
   newerTextThenDelete.captureDraft(newerTextKey, 'merchant', '刪除前最後一版');
   newerTextThenDelete.saveTextDraft(newerTextKey, 'merchant');
-  newerTextThenDelete.pendingDelId = base[0].id;
-  newerTextThenDelete.pendingDelRowKey = newerTextKey;
-  newerTextThenDelete.confirmDelete();
+  newerTextThenDelete.deleteTxnRow(newerTextKey);
   assert.strictEqual(newerTextThenDelete.deletes.length, 0,
     'delete waits for an active text save and its newer pending revision');
   const firstTextAck = serverCopy(base); firstTextAck[0].merchant = '第一版';
@@ -576,20 +551,19 @@ function run() {
   failedTextThenDelete.saveTextDraft(failedTextKey, 'merchant');
   failedTextThenDelete.captureDraft(failedTextKey, 'merchant', '寫入失敗的最後一版');
   failedTextThenDelete.saveTextDraft(failedTextKey, 'merchant');
-  failedTextThenDelete.pendingDelId = failedTextBase[0].id;
-  failedTextThenDelete.pendingDelRowKey = failedTextKey;
-  failedTextThenDelete.confirmDelete();
+  failedTextThenDelete.deleteTxnRow(failedTextKey);
   const failedFirstAck = serverCopy(failedTextBase); failedFirstAck[0].merchant = '第一版';
   failedTextThenDelete.calls[0].success({ ok: true, txns: failedFirstAck });
-  // The owner opened another row's delete modal after confirming this one.
+  // The owner posted another row after deleting this one, so the bar is that row's now.
   const otherOpenKey = failedTextThenDelete.textRowKey(failedTextBase[1].id);
-  failedTextThenDelete.openDelModal(otherOpenKey);
+  failedTextThenDelete.commitRow(otherOpenKey, true);
+  const otherBar = failedTextThenDelete.UNDO;
   failedTextThenDelete.calls[1].failure(new Error('write failed'));
   assert.strictEqual(failedTextThenDelete.deletes.length, 0,
     'a failed final text revision cancels delete instead of archiving stale text');
   assert.strictEqual(failedTextThenDelete.ROW_DELETE_INTENTS[failedTextKey], undefined);
-  assert.strictEqual(failedTextThenDelete.pendingDelRowKey, otherOpenKey,
-    'cancelling the queued delete leaves the modal the owner opened since alone');
+  assert.ok(otherBar && failedTextThenDelete.UNDO === otherBar,
+    'cancelling the queued delete leaves the 復原 of the later action alone');
   assert.ok(failedTextThenDelete.textTxn(failedTextKey), 'the row is retained after the protected write fails');
 
   // Every asynchronous callback that can rebuild the transaction panel goes through repaint(),
@@ -611,7 +585,7 @@ function run() {
   assertAsyncRepaintDefers('add failure', function (h) { h.submitAdd(); },
     function (h) { h.adds[0].failure(new Error('boom')); });
   assertAsyncRepaintDefers('delete success', function (h) {
-    h.pendingDelId = base[1].id; h.pendingDelRowKey = h.textRowKey(base[1].id); h.confirmDelete();
+    h.deleteTxnRow(h.textRowKey(base[1].id));
   }, function (h) { h.deletes[0].success({ ok: true, txns: serverCopy([base[0]]) }); });
   assertAsyncRepaintDefers('bulk failure', function (h) { h.bulkPost([base[1].id]); },
     function (h) { h.calls[0].failure(new Error('boom')); });
@@ -650,9 +624,7 @@ function run() {
   const textDeletePendingKey = addTextDeleteBeforeAck.textRowKey(textDeletePending.id);
   addTextDeleteBeforeAck.captureDraft(textDeletePendingKey, 'merchant', '新增後要保留的文字');
   addTextDeleteBeforeAck.saveTextDraft(textDeletePendingKey, 'merchant');
-  addTextDeleteBeforeAck.pendingDelId = textDeletePending.id;
-  addTextDeleteBeforeAck.pendingDelRowKey = textDeletePendingKey;
-  addTextDeleteBeforeAck.confirmDelete();
+  addTextDeleteBeforeAck.deleteTxnRow(textDeletePendingKey);
   addTextDeleteBeforeAck.adds[0].success({
     id: 'manual-10b|3000|80||0', rowId: 'uuid-manual-10b', hm: '', y: 2026, m: 8, d: 12
   });
@@ -672,9 +644,7 @@ function run() {
   const failingManualKey = addTextDeleteFailure.textRowKey(failingManual.id);
   addTextDeleteFailure.captureDraft(failingManualKey, 'merchant', '不能遺失的文字');
   addTextDeleteFailure.saveTextDraft(failingManualKey, 'merchant');
-  addTextDeleteFailure.pendingDelId = failingManual.id;
-  addTextDeleteFailure.pendingDelRowKey = failingManualKey;
-  addTextDeleteFailure.confirmDelete();
+  addTextDeleteFailure.deleteTxnRow(failingManualKey);
   addTextDeleteFailure.adds[0].success({
     id: 'manual-10c|3000|80||0', rowId: 'uuid-manual-10c', hm: '', y: 2026, m: 8, d: 12
   });
@@ -769,20 +739,15 @@ function run() {
   addDeleteFailure.submitAdd();
   const failedPending = addDeleteFailure.TXNS[addDeleteFailure.TXNS.length - 1];
   const failedPendingKey = addDeleteFailure.textRowKey(failedPending.id);
-  addDeleteFailure.pendingDelId = failedPending.id;
-  addDeleteFailure.pendingDelRowKey = failedPendingKey;
-  addDeleteFailure.confirmDelete();
+  addDeleteFailure.deleteTxnRow(failedPendingKey);
   assert.ok(addDeleteFailure.ROW_DELETE_INTENTS[failedPendingKey],
-    'confirmed delete stays pending (the row shows deleting) while add is unresolved');
+    'a delete stays pending (the row shows deleting) while add is unresolved');
   assert.strictEqual(addDeleteFailure.deletes.length, 0, 'temporary ids are never sent to deleteTxn');
-  assert.strictEqual(addDeleteFailure.pendingDelId, null, 'the modal is closed at confirmation, not on the response');
-  assert.strictEqual(addDeleteFailure.pendingDelRowKey, null);
   addDeleteFailure.adds[0].failure(new Error('add failed'));
   assert.strictEqual(addDeleteFailure.ROW_DELETE_INTENTS[failedPendingKey], undefined,
     'add failure removes the stranded delete intent');
   assert.strictEqual(addDeleteFailure.deletes.length, 0, 'and still sends nothing for the temporary id');
-  assert.strictEqual(addDeleteFailure.pendingDelId, null, 'nothing re-arms the closed modal');
-  assert.strictEqual(addDeleteFailure.pendingDelRowKey, null);
+  assert.strictEqual(addDeleteFailure.UNDO, null, 'and no 復原 is left for a row that never existed');
 
   // Enter/Escape belong to the IME while composition is active. keyCode 229 is the fallback
   // used by browsers that do not expose KeyboardEvent.isComposing reliably.
@@ -1043,7 +1008,7 @@ function run() {
   assert.strictEqual(blurThenRecord.TXNS[0].merchant, '買晚餐餐廳',
     'older blur failure cannot revert the combined Record value');
   assert.deepStrictEqual(blurThenRecord.toasts.map(function (t) { return t.msg; }),
-    ['已記帳 · 從清單移除'], 'superseded blur failure cannot add a stale error toast');
+    [], 'superseded blur failure cannot add a stale error toast');
 
   // A failed save reverts only the optimistic server-backed value. The draft remains the value
   // every rebuilt editor shows, so the owner can retry without retyping it.
@@ -1067,8 +1032,8 @@ function run() {
   assert.ok(/oncompositionstart[\s\S]*beginComposition/.test(attachSrc), 'attach binds compositionstart');
   assert.ok(/oncompositionend[\s\S]*endComposition/.test(attachSrc), 'attach binds compositionend');
   assert.ok(/oninput[\s\S]*captureDraft/.test(attachSrc), 'attach captures live input');
-  assert.strictEqual((attachSrc.match(/handleTextKeydown\(e,this,/g) || []).length, 2,
-    'merchant and the amount corrector keydown both use the IME-aware handler');
+  assert.ok(/data-ef\][\s\S]*?onkeydown=function\(e\)\{\s*if\(isImeKeyEvent\(e\)\) return;/.test(attachSrc) &&
+    /handleTextKeydown\(e,this,id,'merchant'\)/.test(attachSrc), 'the merchant and the amount leave IME keys alone');
   assert.ok(/data-emer[\s\S]*onblur=function\(\)\{[^}]*saveTextDraft\(id,'merchant'\); \}/.test(attachSrc),
     'merchant blur retries a preserved dirty draft');
   assert.ok(/commitRow\(id,!t\.posted\)/.test(attachSrc), 'Record uses the combined row commit');
@@ -1154,8 +1119,8 @@ function run() {
   multi.reads[0].success(settledList());
   assert.strictEqual(multi.TXNS[0].id, EDITED_ID, 'the page converges on the post-edit row key');
   assert.ok(multi.TXNS.slice(1).every(function (t) { return t.posted; }), 'and every bulk row is posted');
-  assert.deepStrictEqual(multi.toasts.map(function (t) { return t.msg; }).slice(-1), ['已記帳 2 筆'],
-    'the summary counts the per-item results');
+  assert.deepStrictEqual(multi.toasts, [], 'and a run that all landed raises no toast');
+  assert.strictEqual(multi.document.getElementById('undoText').textContent, '2 筆已記帳', 'the 復原 bar counted the rows at the tap');
 
   // ---- every counter-bumping call site settles on FAILURE too ----
   // A rejected write must book its end as well, or INFLIGHT never returns to zero and the read
@@ -1185,8 +1150,8 @@ function run() {
   readAfterFailedMutation('submitAdd',
     function (h) { h.submitAdd(); },
     function (h) { boom(h, function (x) { return x.adds[0]; })(); });
-  readAfterFailedMutation('confirmDelete',
-    function (h) { h.pendingDelId = base[1].id; h.pendingDelRowKey = h.textRowKey(base[1].id); h.confirmDelete(); },
+  readAfterFailedMutation('deleteTxnRow',
+    function (h) { h.deleteTxnRow(h.textRowKey(base[1].id)); },
     function (h) { boom(h, function (x) { return x.deletes[0]; })(); });
   // A per-item failure inside a successful call settles exactly like a rejected call.
   readAfterFailedMutation('item failure',
@@ -1263,9 +1228,7 @@ function run() {
 
   // ---- a delete followed by a tick: the delete is a barrier, and the row never reappears ----
   const del = harness(base);
-  del.pendingDelId = base[1].id;
-  del.pendingDelRowKey = del.textRowKey(base[1].id);
-  del.confirmDelete();
+  del.deleteTxnRow(del.textRowKey(base[1].id));
   assert.strictEqual(del.deletes.length, 1, 'the delete is written');
   del.applyEdit(base[0].id, 'posted', true);
   assert.strictEqual(del.calls.length, 0, 'the tick waits behind the delete');

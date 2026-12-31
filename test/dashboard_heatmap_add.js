@@ -1,6 +1,6 @@
 'use strict';
 const assert = require('assert');
-const { loadFns } = require('./extract_panel');
+const { loadFns, loadPanel } = require('./extract_panel');
 
 function node(value) {
   return {
@@ -37,10 +37,11 @@ const FIELDS = {
 
 function submitHarness(opts) {
   opts = opts || {};
-  const calls = [], renders = [], toasts = [];
+  const calls = [], renders = [], toasts = [], bars = [], dropped = [];
   const doc = form(Object.assign({}, FIELDS, opts.fields || {}));
-  const fns = loadFns(['ensureTextRowKey', 'closeAddModal', 'submitAdd'], {
-    document: doc,
+  const fns = loadFns(['ensureTextRowKey', 'submitAdd', 'monthScope', 'ymKey', 'txnName', 'fmt'], {
+    document: doc, NOW: { year: 2026, month: 12, day: 31 }, closeAddModal: function () {},
+    offerUndo: function (text) { bars.push(text); return { text: text }; }, dropUndo: function (bar) { dropped.push(bar.text); }, undoAdd: function () {},
     addHeatDate: opts.contextual === false ? null : '2026-08-12',
     state: Object.assign({ scope: '2026-07', selYear: 2026, selMonth: 7 }, opts.state || {}),
     openHeatDay: opts.openHeatDay === undefined ? '2026-7-5' : opts.openHeatDay,
@@ -55,30 +56,25 @@ function submitHarness(opts) {
     toast: function (message, error) { toasts.push({ message: message, error: !!error }); },
     google: { script: { run: recordingRun(calls) } }
   });
-  fns.calls = calls; fns.renders = renders; fns.toasts = toasts; fns.doc = doc;
+  fns.calls = calls; fns.renders = renders; fns.toasts = toasts; fns.doc = doc; fns.bars = bars; fns.dropped = dropped;
   return fns;
 }
 
 function run() {
-  const modalDoc = form({
-    'a-date': '', 'a-time': '19:40', 'a-cat': '', 'a-source': '',
-    'a-amt': '9', 'a-mer': 'old'
-  });
-  const modal = loadFns(['openAddModal', 'closeAddModal'], {
-    document: modalDoc, addHeatDate: null, NOW: { year: 2026, month: 8, day: 14 },
-    realCats: function () { return ['飲食']; }, distinctBanks: function () { return ['現金']; },
-    showAccountInput: function () {},
-    esc: function (x) { return String(x); }
-  });
+  const modal = loadPanel({ now: { year: 2026, month: 8, day: 14 } });
+  const field = modal.nodes;
+  Object.assign(modal.FIRST_LOAD, { state: 'done' });
+  modal.ACCOUNT_SOURCES = ['現金'];
+  field['a-time'].value = '19:40'; field['a-amt'].value = '9'; field['a-mer'].value = 'old';
   modal.openAddModal('2026-08-20');
-  assert.strictEqual(modalDoc.nodes['a-date'].value, '2026-08-20', 'heatmap open uses the cell date');
-  assert.strictEqual(modalDoc.nodes['a-time'].value, '', 'heatmap open clears stale time');
-  assert.strictEqual(modal.addHeatDate, '2026-08-20', 'heatmap context is explicit');
-  modalDoc.nodes['a-time'].value = '08:15';
+  assert.strictEqual(field['a-date'].value, '2026-08-20', 'opening from a day uses its date');
+  assert.deepStrictEqual([field['a-time'].value, field['a-amt'].value, field['a-mer'].value], ['', '', ''], 'and clears what was typed before');
+  assert.strictEqual(modal.addHeatDate, '2026-08-20', 'the day context is explicit');
+  field['a-time'].value = '08:15';
   modal.openAddModal(null);
-  assert.strictEqual(modalDoc.nodes['a-date'].value, '2026-08-14', 'page add returns to today');
-  assert.strictEqual(modalDoc.nodes['a-time'].value, '', 'page add also clears stale time');
-  assert.strictEqual(modal.addHeatDate, null, 'page add replaces heatmap context');
+  assert.strictEqual(field['a-date'].value, '2026-08-14', 'the page ＋ returns to today');
+  assert.strictEqual(field['a-time'].value, '', 'and also clears a stale time');
+  assert.strictEqual(modal.addHeatDate, null, 'and replaces the day context');
 
   const same = submitHarness();
   same.submitAdd();
@@ -95,6 +91,14 @@ function run() {
     { id: 'manual-1', hm: '09:05', d: 19, day: '2026-8-19' },
     'server identity, time, date, and selected detail are reconciled together'
   );
+
+  assert.deepStrictEqual([same.bars, same.toasts], [['已記下 午餐 $80'], []], 'the bar with 復原 replaces the success toast');
+
+  const moved = submitHarness();
+  moved.submitAdd();
+  moved.openHeatDay = null;
+  moved.calls[0].success({ id: 'manual-1', hm: '', y: 2026, m: 8, d: 19 });
+  assert.strictEqual(moved.openHeatDay, null, 'a day closed meanwhile is not opened again by the answer');
 
   const otherMonth = submitHarness({ fields: { 'a-date': '2026-09-02' } });
   otherMonth.submitAdd();
@@ -116,6 +120,8 @@ function run() {
   assert.ok(failed.toasts[0].error && failed.toasts[0].message.indexOf('新增失敗:') === 0,
     'failed add keeps the existing visible error toast');
 
+  assert.deepStrictEqual(failed.dropped, ['已記下 午餐 $80'], 'and takes the 復原 bar away');
+
   const page = submitHarness({ contextual: false });
   page.submitAdd();
   assert.deepStrictEqual(
@@ -124,38 +130,20 @@ function run() {
     'page-level add does not acquire heatmap navigation effects'
   );
 
+  // A day cell opens that day; its button opens the add form on the same date.
   let stopped = 0, opened = null;
-  const button = { getAttribute: function () { return '2026-08-20'; } };
-  const cell = { getAttribute: function () { return '2026-8-20'; } };
-  const app = {
-    querySelectorAll: function (selector) {
-      if (selector === '[data-dayadd]') return [button];
-      if (selector === '.cell[data-hday]') return [cell];
-      return [];
-    },
-    querySelector: function () { return null; }
-  };
-  const attached = loadFns(['attach'], {
-    document: { getElementById: function (id) { return id === 'app' ? app : null; }, querySelector: function () { return null; }, querySelectorAll: function () { return []; } },
-    state: { tab: 'analysis' }, openHeatDay: null,
-    openAddModal: function (date) { opened = date; }, render: function () {}
-  });
-  attached.attach();
-  button.onclick({ stopPropagation: function () { stopped++; } });
-  assert.strictEqual(stopped, 1, 'the day-detail add button stops the click from reaching the calendar');
-  assert.strictEqual(opened, '2026-08-20', 'pointer/native button click opens the matching date');
-  assert.strictEqual(attached.openHeatDay, null, 'adding does not toggle the day detail');
-  cell.onclick();
-  assert.strictEqual(attached.openHeatDay, '2026-8-20', 'a day cell opens its detail');
-
-  // #80: the add action sits in the day detail header, so it can no longer overlap a cell.
-  const day = loadFns(['dayEditor', 'byTimeThenAmount', 'advIn', 'advOf', 'isSplitTxn', 'chargedOf', 'fmt', 'isConsumption'], {
-    TXNS: [], editRow: function () { return ''; }
-  });
-  const empty = day.dayEditor(2026, 8, 4);
-  assert.ok(/<div class="ev-head">[\s\S]*<button type="button" class="dayadd" data-dayadd="2026-08-04">＋ 在這天新增<\/button><\/div>/.test(empty),
-    'an empty day\'s detail header carries ＋ 在這天新增 for that date');
-  assert.ok(empty.indexOf('這天沒有交易') >= 0, 'and says the day is empty');
+  const p = loadPanel({ now: { year: 2026, month: 8, day: 28 } });
+  Object.assign(p.FIRST_LOAD, { state: 'done' });
+  const button = { getAttribute: () => '2026-08-20' }, cell = { getAttribute: () => '2026-8-20' };
+  p.fakes['[data-dayadd]'] = [button]; p.fakes['[data-hday]'] = [cell];
+  p.attach();
+  cell.onclick.call(cell);
+  assert.strictEqual(p.openHeatDay, '2026-8-20', 'a day cell opens its day');
+  const day = p.nodes['sheet-list'].innerHTML;
+  assert.ok(day.includes('data-dayadd="2026-08-20">＋ 在這天新增</button>') && day.includes('這天沒有交易'), 'an empty day says so and can still be added to');
+  p.openAddModal = date => { opened = date; };
+  button.onclick.call(button, { stopPropagation() { stopped++; } });
+  assert.deepStrictEqual([stopped, opened], [1, '2026-08-20'], 'the button opens the matching date');
 }
 
 if (require.main === module) {

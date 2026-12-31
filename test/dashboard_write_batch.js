@@ -26,7 +26,7 @@
  */
 process.env.TZ = 'Asia/Taipei';
 const assert = require('assert');
-const { loadFns } = require('./extract_panel');
+const { loadPage } = require('./extract_panel');
 const { loadServer, EditableSheet, txnRow, fixtureRows, HEADERS, wire } = require('./dashboard_recent_ack');
 
 const ID_COL = HEADERS.indexOf('交易 ID') + 1;            // 1-based, as getRange takes it
@@ -225,17 +225,6 @@ function row(id, overrides) {
 }
 const ROWS = ['r1', 'r2', 'r3', 'r4', 'r5', 'r6', 'r7'].map(id => row(id));
 
-const PANEL_FNS = ['txnsSignature', 'adoptTxns', 'ackTxns', 'spliceAt', 'historyComplete', 'txnById', 'nextMutation', 'isStale',
-  'settle', 'maybeRefresh', 'refreshTxns', 'focusKey', 'focusMatches', 'focusIndex', 'repaint', 'revertTxn', 'applyEdit',
-  'ensureTextRowKey', 'textTxn', 'textRowKey', 'resolveTextRowId', 'rawDraftKey', 'draftKey',
-  'textRowLineage', 'dropTextRowState', 'reconcileTextRowIds', 'preservePendingAddRows',
-  'beginRowWrite', 'endRowWrite', 'enqueueRowWrite', 'enqueueRowWrites', 'rowWriteBlocked', 'pumpRowWrites',
-  'finishRowWrite', 'sendRowDelete', 'sendRowPatches', 'resumeRowWrites', 'cancelRowWrites',
-  'textDraft', 'draftValue', 'captureDraft', 'hasActiveComposition',
-  'textWriteQueue', 'textInputMatches', 'syncTextCopies', 'nextTextRequestToken',
-  'normalizedTextValue', 'issueTextSave', 'drainTextWrite', 'saveTextDraft', 'trySendRowCommit', 'commitRow',
-  'applySplit', 'bulkPost', 'openDelModal', 'confirmDelete', 'cancelDeleteIntent', 'trySendDelete', 'closeDelModal',
-  'chargedOf', 'isSplitTxn', 'fmt'];
 
 function harness(initial) {
   const rec = { calls: [], deletes: [], reads: [] };
@@ -254,7 +243,7 @@ function harness(initial) {
   };
   const node = () => ({ value: '', textContent: '', disabled: false, classList: { add() {}, remove() {} } });
   const nodes = {};
-  const fns = loadFns(PANEL_FNS, {
+  const fns = loadPage({
     TXNS: initial.map(t => Object.assign({}, t)),
     MUTATION_SEQ: 0, INFLIGHT: 0, STALE_DROPPED: false, REFRESHING: false, OLDER_FP: null,
     HISTORY: { complete: true, before: null, loadedFp: null, loading: false, failed: null },
@@ -262,7 +251,6 @@ function harness(initial) {
     TEXT_CANCEL_BLURS: {}, ROW_COMMIT_INTENTS: {}, ACTIVE_COMPOSITIONS: {}, PENDING_REPAINT: false,
     COMPOSITION_FLUSH_SCHEDULED: false, TEXT_ROW_SERIAL: 0, TEXT_REMOVED_ROW_KEYS: {},
     PENDING_ADD_ROWS: {}, ROW_ACTIVE_WRITES: {}, ROW_DELETE_INTENTS: {}, ROW_WRITE_QUEUE: { active: null, items: [] },
-    pendingDelId: null, pendingDelRowKey: null, openSplit: null,
     google: { script: { run } },
     render() {}, toast(msg, isErr) { toasts.push({ msg, err: !!isErr }); }, setTimeout() { return 0; },
     document: { activeElement: null, querySelector: () => null, querySelectorAll: () => [],
@@ -408,7 +396,7 @@ function testDeleteBarrier() {
   const h = harness(ROWS);
   h.commitRow('r1', true);                                   // in flight
   h.commitRow('r2', true);                                   // queued
-  h.openDelModal('r5'); h.confirmDelete();                   // queued after r2
+  h.deleteTxnRow('r5');                   // queued after r2
   h.commitRow('r3', true);                                   // queued after the delete
   okAll(h.rec.calls[0]);
   assert.deepStrictEqual(h.rec.calls[1].ids, ['r2'], 'barrier: the patch before the delete leaves alone');

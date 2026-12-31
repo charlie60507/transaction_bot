@@ -3,7 +3,7 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
-const { loadFns, extractInlineScript, extractFunction, PANEL } = require('./extract_panel');
+const { loadPanel, extractInlineScript, extractFunction, PANEL } = require('./extract_panel');
 
 const SERVER = path.resolve(__dirname, '..', 'sidebar', '程式碼.js');
 
@@ -111,44 +111,32 @@ function run() {
     'a successful edit books the post-drain refresh');
   assert.ok(!/getAllTxns|google\.script\.run/.test(applyEditSrc),
     'the edit path makes no call of its own and no separate fetch');
-  assert.ok(/row-card \.drill[\s\S]*?stopPropagation/.test(src), 'editor controls cannot toggle the category card');
 
   const server = fs.readFileSync(SERVER, 'utf8');
 
-  const fns = loadFns(['esc', 'fmt', 'isSplitTxn', 'chargedOf', 'advOf', 'advIn', 'splitMark', 'typeColor', 'delBtn', 'mailLink', 'editRow', 'txnRow', 'categoryTxn', 'rowCard'], {
-    openSplit: null,
-    openCategoryTxn: null,
-    openRow: null,
-    catColor: function () { return '#5f9aa0'; },
-    catDelta: function () { return ''; },
-    ensureTextRowKey: function (t) { return t._textKey || String(t.id); },
-    splitBox: function () { return ''; },
-    selOpts: function () { return ''; },
-    distinctCats: function () { return ['飲食']; }
-  });
-  const html = fns.editRow(sample());
-  assert.ok(html.indexOf('data-ef="amount"') >= 0, 'row exposes amount correction');
-  assert.ok(html.indexOf('value="120"') >= 0, 'amount editor carries current value');
-  assert.ok(html.indexOf('data-amt="msg|date|120|1234|0"') >= 0, 'split affordance retains stable row identity');
-  const logicalHtml = fns.editRow(sample({ _textKey: 'client-row-7' }));
-  assert.ok(logicalHtml.includes('data-amt="client-row-7"'),
-    'a stale split control targets the logical row rather than a recyclable composite id');
-  assert.ok(logicalHtml.includes('data-del="msg|date|120|1234|0" data-trow="client-row-7"'),
-    'a stale delete control carries the logical row identity');
+  const fns = loadPanel();
+  fns.CATEGORY_LIST = ['飲食', '交通'];
+  const html = fns.editRow(sample({ _textKey: 'row-1' }));
+  assert.ok(html.includes('data-ef="amount" data-id="msg|date|120|1234|0" data-trow="row-1" value="120"'), 'the amount field carries the current value and both row identities');
+  assert.ok(html.includes('data-amt="row-1"') && html.includes('data-del="msg|date|120|1234|0" data-trow="row-1"'),
+    'the split and delete controls carry the logical row identity');
+  assert.ok(html.includes('data-emer="msg|date|120|1234|0" data-trow="row-1" value="星巴克"'), 'the merchant is edited in place');
+  assert.ok(html.includes('data-etype="支出" data-trow="row-1" aria-pressed="true"') && html.includes('data-cat-edit="飲食" data-trow="row-1" aria-pressed="true"'),
+    '收支別 and the category show the current choice');
+  // The main button only finishes a row that is already posted; posting is offered on a pending one.
+  assert.ok(html.includes('>完成</button>') && html.includes('>放回待記帳</button>') && !html.includes('完成並記帳'), 'a posted row: 完成 and 放回待記帳');
+  const pending = fns.editRow(sample({ posted: false }));
+  assert.ok(pending.includes('>完成並記帳</button>') && !pending.includes('放回待記帳'), 'a pending row: 完成並記帳');
 
   const incomeHtml = fns.editRow(sample({ type: '收入' }));
-  assert.strictEqual(incomeHtml.indexOf('data-ef="amount"'), -1, 'income rows do not expose expense amount correction');
-  assert.ok(incomeHtml.includes('+$120'), 'income amount remains visible');
-  const transferHtml = fns.editRow(sample({ type: '轉帳' }));
-  assert.ok(transferHtml.includes('$120'), 'transfer amount remains visible');
-  assert.ok(transferHtml.includes('data-ef="amount"'), 'transfer gains labeled amount correction');
-  assert.ok(transferHtml.includes('value="120"'), 'transfer editor carries the raw amount');
-  assert.ok(!transferHtml.includes('data-amt='), 'transfer does not expose the expense split control');
-  fns.openSplit = sample().id;
-  assert.ok(!fns.editRow(sample({ type: '轉帳' })).includes('class="split"'), 'transfer cannot render a stale split editor');
-  assert.deepStrictEqual(['支出', '轉帳', '收入'].map(type => fns.editRow(sample({ type: type })).includes('data-ef="amount"')), [true, true, false],
-    'client amount eligibility is the explicit expense/transfer allowlist');
-  assert.ok(html.indexOf('data-ef="amount"') > html.indexOf('class="er2"'), 'amount correction does not crowd the merchant line');
+  assert.ok(!incomeHtml.includes('data-ef="amount"') && incomeHtml.includes('+$120'), 'an income amount is shown, not editable');
+  const transferHtml = fns.editRow(sample({ type: '轉帳', _textKey: 'row-1' }));
+  assert.ok(transferHtml.includes('data-ef="amount"') && transferHtml.includes('value="120"'), 'a transfer keeps the amount correction');
+  assert.ok(!transferHtml.includes('data-amt='), 'and does not expose the expense split control');
+  fns.openSplit = 'row-1';
+  assert.ok(fns.editRow(sample({ _textKey: 'row-1' })).includes('class="split"'), 'the split box opens for an expense');
+  assert.ok(!fns.editRow(sample({ type: '轉帳', _textKey: 'row-1' })).includes('class="split"'), 'a transfer cannot render a stale split box');
+  fns.openSplit = null;
 
   const transferServer = serverFixture('轉帳', 45);
   const mappedTransfer = transferServer.all()[0];
@@ -188,19 +176,16 @@ function run() {
   splitExpense.update({ amount: 60 });
   assert.deepStrictEqual(splitExpense.writes, [[2, 13, 60]], 'split expense still writes 我的消費');
 
-  const t = sample();
-  const item = { name: t.cat, total: t.amount, count: 1 };
-  assert.ok(!fns.rowCard(item, 120, [t], null).includes('data-erow='), 'collapsed category mounts no editor');
-  fns.openRow = t.cat;
-  const category = fns.rowCard(item, 120, [t], null);
-  assert.ok(category.includes('data-category-txn="'+t.id+'"'), 'expanded category lists selectable transactions');
-  assert.ok(category.includes('aria-expanded="false"'), 'transaction starts collapsed');
-  assert.ok(!category.includes('data-erow='), 'category expansion does not open every editor');
-  fns.openCategoryTxn = t.id;
-  const selected = fns.rowCard(item, 120, [t], null);
-  assert.ok(selected.includes('aria-expanded="true"'), 'selected transaction is expanded');
-  assert.ok(selected.includes('data-erow="'+t.id+'"'), 'selected transaction mounts the shared editor');
-  assert.ok(!fns.categoryTxn(sample({id:'another-row'})).includes('data-erow='), 'other transactions stay collapsed');
+  // A category opens its transactions as a list, each of which opens the one editor.
+  const t = sample({ id: 'a1', rowId: 'a1', y: 2026, m: 11, d: 3 });
+  fns.TXNS = [t, sample({ id: 'b1', rowId: 'b1', y: 2026, m: 11, d: 4, cat: '交通' })];
+  Object.assign(fns.FIRST_LOAD, { state: 'done' });
+  fns.openRowList(() => { fns.openList = { kind: 'cat', name: '飲食', key: 'month' }; });
+  const list = fns.nodes['sheet-list'].innerHTML;
+  assert.ok(list.includes('data-edit="' + t._textKey + '"') && (list.match(/data-edit=/g) || []).length === 1, 'the category lists its own transactions only');
+  assert.ok(!list.includes('data-erow='), 'and mounts no editor');
+  fns.openEditor(t._textKey);
+  assert.ok(fns.nodes['sheet-edit'].innerHTML.includes('data-erow="a1"'), 'a tapped transaction opens the editor');
   assert.ok(/function isAmountCorrectionType_[\s\S]*?\['支出', '轉帳'\]/.test(server),
     'server amount eligibility uses the same explicit allowlist');
 }

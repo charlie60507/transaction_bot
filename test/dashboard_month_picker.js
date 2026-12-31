@@ -252,8 +252,8 @@ function testEdit() {
   writes(p)[0].success(PROJ.map(x => (x.name === '房屋' ? { name: '房屋', start: '2026-05' } : x)));
   assert.ok(t.last().sel === START && t.last().renders === t.renders, '(8) and is back on it after the save\'s last re-render');
   const h = view(p, { scope: '2026-09' });
-  assert.ok(h.indexOf('2026/05 起累計 $50,000') >= 0, '(8) the 總覽 running total follows the new start');
-  assert.ok(h.indexOf('2026/01 起累計') < 0, '(8) and the old one is gone');
+  assert.ok(h.indexOf('2026/5 起累計 $50,000') >= 0, '(8) the 總覽 running total follows the new start');
+  assert.ok(h.indexOf('2026/1 起累計') < 0, '(8) and the old one is gone');
 
   const q = open({ projects: [{ name: '汽車', start: '2019-03' }, { name: '家居', start: '2027-01' }] });
   startClick(q, '汽車');                       // first 汽車 row: 2026-05

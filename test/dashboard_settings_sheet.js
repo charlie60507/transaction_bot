@@ -354,7 +354,7 @@ function testEscape() {
 // ---------------------------------------------------------------- markup
 function testMarkup() {
   const html = fs.readFileSync(PANEL, 'utf8');
-  const settings = html.match(/<div class="overlay" id="settingsOverlay">([\s\S]*?)<div class="overlay" id="delOverlay">/)[1];
+  const settings = html.match(/<div class="overlay" id="settingsOverlay">([\s\S]*?)<div class="overlay" id="monthPickOverlay">/)[1];
   assert.ok(/class="modal settings-sheet"/.test(settings), 'the Settings dialog carries its own class');
   assert.ok(/aria-label="關閉設定"/.test(settings), 'an × close button');
   assert.ok(!/settings-close|class="macts"|>關閉</.test(settings), 'no bottom 關閉 row');
@@ -367,10 +367,8 @@ function testMarkup() {
   assert.strictEqual(/\bdraggable\b|ondragstart|dataTransfer/.test(html), false, 'no HTML5 drag-and-drop');
   assert.ok(/touch-action: none/.test(html), 'the handle opts out of touch scrolling');
 
-  // Shared selectors are untouched; every new rule is scoped to the Settings sheet.
+  // Every Settings rule is scoped to its own sheet.
   const css = html.match(/<style>([\s\S]*?)<\/style>/)[1];
-  assert.ok(/\.overlay \{ position: fixed; inset: 0;[^}]*align-items: flex-start;[^}]*\}/.test(css), '.overlay is unchanged');
-  assert.ok(/\.modal \{ background: var\(--bg-surface\);[^}]*max-width: 460px; padding: var\(--sp4\);[^}]*\}/.test(css), '.modal is unchanged');
   const settingsRules = css.split('\n').filter(l => /settings-(sheet|grab|head|status|dot|x|tab|body|hint|group|list|row|name|handle|cat-list|acct-list|add|foot|sr|empty)/.test(l) && /\{/.test(l));
   assert.ok(settingsRules.length > 20, 'the Settings rules are present');
   settingsRules.forEach(l => {
