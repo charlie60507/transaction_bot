@@ -39,6 +39,20 @@ The page SHALL offer 首頁, 總覽, 趨勢 and AI, opening on 首頁. They MUST
 - **WHEN** the owner presses the search icon on AI
 - **THEN** search opens over AI, which stays the current page
 
+### Requirement: The frame stands still on a phone
+
+Below 900 px the page SHALL scroll in one box of its own, the title included, while the document and the bottom bar stand still. A drag past the end of any scroll box, or one that starts outside them, MUST NOT reach the page that holds the dashboard. Changing the page starts at the top; closing search and a repaint keep the position. From 900 px the document scrolls.
+
+#### Scenario: Dragging past the end
+
+- **WHEN** the owner keeps pulling at the top or the bottom of a page, long or short, on a phone
+- **THEN** the bottom bar stays at the edge of the screen and nothing behind the dashboard shows
+
+#### Scenario: Dragging outside the content
+
+- **WHEN** a drag starts on the bottom bar, the AI field, the head of search, a sheet or its backdrop
+- **THEN** the frame does not move
+
 ### Requirement: Always within reach
 
 The header SHALL offer search, the spreadsheet link and settings on every page, in that order, and ＋ MUST be available on each. Settings MUST wait for the first load, because it shows and writes the lists of the sheet. The frame and the search field stay mounted while the page re-renders.

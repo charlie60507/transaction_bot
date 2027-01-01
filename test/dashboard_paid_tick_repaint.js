@@ -107,7 +107,6 @@ function harness(initial, opts) {
   opts = opts || {};
   const renders = { n: 0 };
   const toasts = [];
-  const scrolls = [];
   const timers = [];
   const rec = { calls: [], deletes: [], adds: [], reads: [] };
   const doc = opts.document || domStub(ADD_FORM);
@@ -124,14 +123,10 @@ function harness(initial, opts) {
     toast: function (msg, isErr) { toasts.push({ msg: msg, err: !!isErr }); },
     setTimeout: function (fn) { timers.push(fn); return timers.length; },
     document: doc,
-    window: {
-      pageXOffset: opts.pageX || 0, pageYOffset: opts.pageY || 0,
-      scrollTo: function (x, y) { scrolls.push([x, y]); }
-    }
+    window: { matchMedia: function () { return { matches: !!opts.wide }; } }
   });
   fns.renders = renders;
   fns.toasts = toasts;
-  fns.scrolls = scrolls;
   fns.calls = rec.calls;
   fns.deletes = rec.deletes;
   fns.adds = rec.adds;
@@ -169,7 +164,9 @@ function fakeInput(attrs, opts) {
 function rebuildingDom(key, before, after) {
   const dom = {
     activeElement: before[0], matches: before,
-    getElementById: function () { return null; },
+    // What scrolls the page (#124): its own box on a phone, the document on a wide screen.
+    pageBox: { scrollLeft: 0, scrollTop: 0 }, documentElement: { scrollLeft: 0, scrollTop: 0 },
+    getElementById: function (id) { return id === 'page-scroll' ? dom.pageBox : null; },
     querySelector: function (sel) { return sel === key ? (dom.matches[0] || null) : null; },
     querySelectorAll: function (sel) { return sel === key ? dom.matches : []; },
     rebuild: function () { dom.matches = after; dom.activeElement = null; }
@@ -332,14 +329,28 @@ function run() {
                     fakeInput({ 'data-emer': base[0].id }, { caret: [0, 0] })];
   const dupDom = rebuildingDom(DUP_KEY, dupBefore, dupAfter);
   dupDom.activeElement = dupBefore[1];                     // the SECOND copy is being typed in
-  const dup = harness(base, { document: dupDom, pageX: 13, pageY: 421, onRender: dupDom.rebuild });
+  Object.assign(dupDom.pageBox, { scrollLeft: 13, scrollTop: 421 });
+  // The rebuilt page loses its position, so an unrestored one cannot pass for a restored one.
+  const dup = harness(base, { document: dupDom, onRender: function () {
+    dupDom.rebuild(); Object.assign(dupDom.pageBox, { scrollLeft: 0, scrollTop: 0 });
+  } });
   dup.repaint();
   assert.strictEqual(dup.renders.n, 1, 'repaint renders once');
   assert.strictEqual(dupAfter[1].focused, 1, 'focus returns to the copy that had it');
   assert.strictEqual(dupAfter[0].focused, 0, 'the other copy of the same row is left alone');
   assert.deepStrictEqual(dupAfter[1].ranges, [[2, 5]], 'the caret comes back with it');
   assert.deepStrictEqual(dupAfter[0].ranges, [], 'and is not written into the wrong copy');
-  assert.deepStrictEqual(dup.scrolls, [[13, 421]], 'the scroll offset is restored, not reset to the top');
+  assert.deepStrictEqual([dupDom.pageBox.scrollLeft, dupDom.pageBox.scrollTop], [13, 421], 'the scroll offset is restored, not reset to the top');
+  assert.deepStrictEqual([dupDom.documentElement.scrollLeft, dupDom.documentElement.scrollTop], [0, 0], 'on a phone the document stays where it is');
+
+  // On a wide screen the document scrolls, and its position is the one that comes back.
+  const wideDom = rebuildingDom(DUP_KEY, [], []);
+  Object.assign(wideDom.documentElement, { scrollLeft: 13, scrollTop: 421 });
+  harness(base, { document: wideDom, wide: true, onRender: function () {
+    Object.assign(wideDom.documentElement, { scrollLeft: 0, scrollTop: 0 });
+  } }).repaint();
+  assert.deepStrictEqual([wideDom.documentElement.scrollLeft, wideDom.documentElement.scrollTop], [13, 421], 'wide: the document is restored');
+  assert.deepStrictEqual([wideDom.pageBox.scrollLeft, wideDom.pageBox.scrollTop], [0, 0], 'wide: the box is left alone');
 
   // A control whose selection cannot be read at all: Chromium throws on <input type="number">,
   // which is what the 金額 corrector and the split box are. repaint() must still render.

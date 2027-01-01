@@ -664,6 +664,18 @@ const CASES = {
     assert.ok(q.document.querySelector('.sheet').textContent.includes('這次對話問NT$0.04') && q.document.activeElement === q.document.querySelector('.sheet .xbtn'));
   },
 
+  /** #124: a new message is brought into view by what scrolls: the page's box on a phone, the chat card on a wide screen. */
+  newestInView() {
+    [false, true].forEach(wide => {
+      const p = open({ wide }), page = p.$('page-scroll'), chat = p.$('ai-scroll'), doc = p.document.documentElement;
+      page.scrollHeight = 1700; chat.scrollHeight = 900; doc.scrollHeight = 2100;
+      const at = () => [page.scrollTop, chat.scrollTop, doc.scrollTop], end = wide ? [0, 900, 0] : [1700, 0, 0];
+      send(p, '這個月花了多少'); assert.deepStrictEqual(at(), end, 'the question, wide: ' + wide);
+      page.scrollTop = chat.scrollTop = 0;
+      reply(p, valid(p, Object.assign({ kind: 'total' }, NOV))); assert.deepStrictEqual(at(), end, 'the answer, wide: ' + wide);
+    });
+  },
+
   /** AC20. */
   keyboard() {
     const p = open(), at = p.askBottom;
