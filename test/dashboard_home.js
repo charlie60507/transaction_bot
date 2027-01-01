@@ -279,6 +279,11 @@ function testPageBox() {
   assert.ok(box.parentNode === $('shell') && f.document.querySelector('.page').parentNode === box, 'around the page, in the shell');
   assert.ok(box.contains($('ai-form')) && box.contains($('dashboard-content')), 'the AI field is in it');
   assert.ok($('bottom-bar').parentNode === $('shell') && !box.contains($('bottom-bar')), 'the bottom bar is beside it');
+  const bar = f.document.querySelector('header.top'), shell = $('shell').children;
+  assert.ok(shell[0] === bar && shell[1] === box, '#128: the title bar comes before the box');
+  assert.deepStrictEqual(bar.querySelectorAll('h1, .page-sync, .pills, .iconbtn, .topadd').map(e => e.id || e.className),
+    ['page-title', 'page-sync', 'pills', 'iconbtn', 'iconbtn sheet-link', 'settings-open', 'topadd'], 'with all it had, in the same order');
+  assert.ok(box.contains($('load-note')) && box.contains($('dashboard-controls')), 'the notes and the month row scroll');
 
   [false, true].forEach(wide => {
     const p = open({ wide }), page = p.nodes['page-scroll'], doc = p.document.documentElement;
@@ -291,6 +296,39 @@ function testPageBox() {
   });
 }
 
+/** #128: the line under the title bar is there from more than 4px down, whatever moved the page. */
+function testTopLine() {
+  // The mounted box reports its own scrolling; the window's listener stands for the document.
+  const f = live(), box = f.$('page-scroll');
+  [[5, true], [4, false]].forEach(([y, on]) => {
+    box.scrollTop = y; box.onscroll();
+    assert.strictEqual(f.$('top-bar').classList.contains('scrolled'), on, 'the box at ' + y + 'px');
+  });
+  [false, true].forEach(wide => {
+    const p = open({ wide }), page = p.nodes['page-scroll'], doc = p.document.documentElement;
+    const scrolls = wide ? doc : page, still = wide ? page : doc, line = () => p.nodes['top-bar'].classes.has('scrolled');
+    const scrolled = () => (wide ? p.emit('scroll') : p.paintTopLine());
+    still.scrollTop = 300;
+    [[0, false], [4, false], [5, true], [900, true], [4, false], [-30, false], [5, true]].forEach(([y, on]) => {
+      scrolls.scrollTop = y; scrolled();
+      assert.strictEqual(line(), on, y + 'px, wide: ' + wide);
+    });
+    ['analysis', 'trend', 'ai', 'home'].forEach(tab => {
+      scrolls.scrollTop = 500; scrolled();
+      assert.ok(line());
+      tap(p, '[data-tab]', { 'data-tab': tab });
+      assert.ok(!line(), tab + ' starts without it, wide: ' + wide);
+    });
+    // A position set by code counts before any event, also one that was there already.
+    p.scrollPage({ x: 0, y: 5 }); assert.ok(line());
+    scrolls.scrollTop = 0; p.scrollPage({ x: 0, y: 0 }); assert.ok(!line());
+    // Across 900px the other element scrolls the page.
+    p.window.matchMedia = () => ({ matches: !wide });
+    p.emit('resize'); assert.ok(line(), 'the line follows the element that scrolls now');
+    still.scrollTop = 0; p.emit('resize'); assert.ok(!line());
+  });
+}
+
 /** #124: the rules that keep the frame still, read from the phone block of the stylesheet. */
 function testPhoneBlock() {
   const css = /<style>([\s\S]*?)<\/style>/.exec(fs.readFileSync(PANEL, 'utf8'))[1].replace(/\/\*[\s\S]*?\*\//g, '');
@@ -300,8 +338,9 @@ function testPhoneBlock() {
   const has = (sel, list) => list.forEach(d => assert.ok(rule(sel).includes(d + ';'), sel + ' { ' + d + ' }'));
 
   ['html', 'body'].forEach(sel => has(sel, ['height: 100%', 'overflow: hidden', 'overscroll-behavior: none', 'touch-action: pinch-zoom']));
-  has('#shell', ['position: fixed', 'inset: 0']);
-  has('.page-scroll', ['inset: 0', 'overflow-x: hidden', 'overflow-y: auto', 'overscroll-behavior: contain', 'touch-action: auto']);
+  has('#shell', ['position: fixed', 'inset: 0', 'display: flex', 'flex-direction: column']);
+  has('.top', ['flex: none']);
+  has('.page-scroll', ['position: relative', 'flex: 1', 'min-height: 0', 'overflow-x: hidden', 'overflow-y: auto', 'overscroll-behavior: contain', 'touch-action: auto']);
   has('.monthpick', ['overscroll-behavior: contain']);
   has('.ai-form', ['touch-action: pinch-zoom']);
 
@@ -313,7 +352,22 @@ function testPhoneBlock() {
   ['.sheet-scroll', '.settings-sheet .settings-body', '.monthpick', '.search-box'].forEach(sel => { has(sel, ['position: relative']); has(sel + '::after', pixel); });
 }
 
-const CASES = { testPages, testKeeps, testHomeCard, testEditorAndAdd, testLoading, testWide, testPageBox, testPhoneBlock };
+/** #128: the title bar, the same height with and without its line, and sticky from 900px. */
+function testTopBar() {
+  const css = /<style>([\s\S]*?)<\/style>/.exec(fs.readFileSync(PANEL, 'utf8'))[1].replace(/\/\*[\s\S]*?\*\//g, '');
+  const wide = [...css.matchAll(/@media \(min-width: 900px\) \{((?:[^{}]*\{[^{}]*\})*)\s*\}/g)].map(m => m[1]).join('\n');
+  const has = (text, sel, list) => {
+    const body = [...text.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(m => m[1].trim() === sel).map(m => m[2]).join(' ');
+    list.forEach(d => assert.ok(body.includes(d + ';'), sel + ' { ' + d + ' }'));
+  };
+  has(css, '.top', ['box-sizing: content-box', 'min-height: 52px', 'padding: max(8px, env(safe-area-inset-top)) 20px 6px', 'background: var(--bg-void)', 'border-bottom: 1px solid transparent']);
+  has(css, '.top.scrolled', ['border-bottom-color: var(--border)']);
+  has(wide, '.top', ['position: sticky', 'top: 0', 'z-index: 4', 'padding: 12px max(24px, calc((100% - 1120px) / 2 + 24px))']);
+  has(wide, '.page :focus', ['scroll-margin-top: 85px']);
+  assert.ok(!css.includes('scroll-padding'), 'which would move the page when an icon in the bar takes the focus');
+}
+
+const CASES = { testPages, testKeeps, testHomeCard, testEditorAndAdd, testLoading, testWide, testPageBox, testTopLine, testPhoneBlock, testTopBar };
 function run() { Object.keys(CASES).forEach(n => CASES[n]()); }
 
 if (require.main === module) {

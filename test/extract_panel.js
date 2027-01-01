@@ -95,7 +95,7 @@ function loadPanel(opts) {
     .replace('<?= now.year ?>', String(now.year)).replace('<?= now.month ?>', String(now.month))
     .replace('<?= now.day ?>', String(now.day)).replace('<?= sheetUrl ?>', 'https://example.invalid/sheet')
     .replace('<?= homeSnapshot ?>', opts.snapshot || '').replace('<?= weeklyReport ?>', opts.weekly || '').replace('<?= askCosts ?>', opts.costs || '');
-  const fakes = opts.fakes || {}, calls = [], timers = [], logs = [];
+  const fakes = opts.fakes || {}, calls = [], timers = [], logs = [], listeners = [];
   function node(id) {
     const classes = new Set(), attrs = {};
     return {
@@ -119,7 +119,7 @@ function loadPanel(opts) {
   const log = (...args) => { logs.push(args.map(String).join(' ')); };
   const sandbox = {
     console: { log, warn: log, error: log, info: log }, document, atob: s => Buffer.from(s, 'base64').toString('latin1'), TextDecoder, Uint8Array,
-    window: { matchMedia: () => ({ matches: !!opts.wide }) },
+    window: { matchMedia: () => ({ matches: !!opts.wide }), addEventListener: (type, fn) => { listeners.push({ type, fn }); } },
     google: { script: { run } },
     setTimeout: (fn, ms) => { timers.push({ fn, ms, live: true }); return timers.length; },
     clearTimeout: id => { if (timers[id - 1]) timers[id - 1].live = false; }
@@ -130,6 +130,8 @@ function loadPanel(opts) {
     /** The recorded calls to one server function, and the newest of them. */
     sent: fn => calls.filter(c => c.fn === fn),
     last: fn => calls.filter(c => c.fn === fn).pop(),
+    /** Send an event to the window's listeners. */
+    emit(type) { listeners.filter(l => l.type === type).forEach(l => l.fn({ type })); },
     /** Fire every live timer of `ms` milliseconds once. */
     fire(ms) { timers.filter(t => t.live && t.ms === ms).forEach(t => { t.live = false; t.fn(); }); } });
 }

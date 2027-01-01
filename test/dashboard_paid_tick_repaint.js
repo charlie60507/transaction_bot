@@ -166,11 +166,14 @@ function rebuildingDom(key, before, after) {
     activeElement: before[0], matches: before,
     // What scrolls the page (#124): its own box on a phone, the document on a wide screen.
     pageBox: { scrollLeft: 0, scrollTop: 0 }, documentElement: { scrollLeft: 0, scrollTop: 0 },
-    getElementById: function (id) { return id === 'page-scroll' ? dom.pageBox : null; },
+    topBar: fakeNode(),
+    getElementById: function (id) { return id === 'page-scroll' ? dom.pageBox : id === 'top-bar' ? dom.topBar : null; },
     querySelector: function (sel) { return sel === key ? (dom.matches[0] || null) : null; },
     querySelectorAll: function (sel) { return sel === key ? dom.matches : []; },
     rebuild: function () { dom.matches = after; dom.activeElement = null; }
   };
+  dom.line = false;
+  dom.topBar.classList = { add: function () { dom.line = true; }, remove: function () { dom.line = false; } };
   return dom;
 }
 
@@ -342,6 +345,7 @@ function run() {
   assert.deepStrictEqual(dupAfter[0].ranges, [], 'and is not written into the wrong copy');
   assert.deepStrictEqual([dupDom.pageBox.scrollLeft, dupDom.pageBox.scrollTop], [13, 421], 'the scroll offset is restored, not reset to the top');
   assert.deepStrictEqual([dupDom.documentElement.scrollLeft, dupDom.documentElement.scrollTop], [0, 0], 'on a phone the document stays where it is');
+  assert.strictEqual(dupDom.line, true, 'the line under the title bar matches the restored position');
 
   // On a wide screen the document scrolls, and its position is the one that comes back.
   const wideDom = rebuildingDom(DUP_KEY, [], []);
@@ -351,6 +355,11 @@ function run() {
   } }).repaint();
   assert.deepStrictEqual([wideDom.documentElement.scrollLeft, wideDom.documentElement.scrollTop], [13, 421], 'wide: the document is restored');
   assert.deepStrictEqual([wideDom.pageBox.scrollLeft, wideDom.pageBox.scrollTop], [0, 0], 'wide: the box is left alone');
+  assert.strictEqual(wideDom.line, true, 'wide: and so does the line');
+  const topDom = rebuildingDom(DUP_KEY, [], []);
+  topDom.line = true;
+  harness(base, { document: topDom }).repaint();
+  assert.strictEqual(topDom.line, false, 'no line at the top, also when there was no position to write');
 
   // A control whose selection cannot be read at all: Chromium throws on <input type="number">,
   // which is what the 金額 corrector and the split box are. repaint() must still render.
