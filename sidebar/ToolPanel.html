@@ -27,8 +27,12 @@
   [hidden] { display: none !important; }
 
   /* ---------- shell: four pages, a bottom bar on a phone and pills on a wide screen ---------- */
-  .page { max-width: 1120px; margin: 0 auto; padding: max(16px, env(safe-area-inset-top)) 16px calc(112px + env(safe-area-inset-bottom)); }
-  .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; margin-bottom: 10px; padding: 0 4px; }
+  .page { max-width: 1120px; margin: 0 auto; padding: 6px 16px calc(112px + env(safe-area-inset-bottom)); }
+  /* The title bar stays at the top while the content scrolls. Its 52px are the row alone: the padding
+     and the line, whose space is always there, come on top. */
+  .top { box-sizing: content-box; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: max(8px, env(safe-area-inset-top)) 20px 6px;
+    background: var(--bg-void); border-bottom: 1px solid transparent; }
+  .top.scrolled { border-bottom-color: var(--border); }
   .top h1 { font-size: 24px; line-height: 1.2; font-weight: 700; letter-spacing: -.01em; }
   .page-sync { font-size: 13px; color: var(--text-muted); }
   .top-acts { display: flex; align-items: center; gap: 4px; margin-right: -8px; }
@@ -47,8 +51,11 @@
   #home-add:empty { display: none; }
   #dashboard-content { min-width: 0; }
   @media (min-width: 900px) {
-    .page { padding: 24px 24px 64px; }
-    .top { margin-bottom: 20px; padding: 0; }
+    .page { padding: 8px 24px 64px; }
+    /* Over the content, under search, sheets and Settings; in line with the content column. */
+    .top { position: sticky; top: 0; z-index: 4; padding: 12px max(24px, calc((100% - 1120px) / 2 + 24px)); }
+    /* A focused control stops below the bar and the gap. Not scroll-padding on html: with it, focusing an icon in the bar moves the page. */
+    .page :focus { scroll-margin-top: 85px; }
     .top h1 { font-size: 26px; }
     .top-acts { margin-right: 0; gap: 8px; }
     .pills { display: flex; gap: 4px; padding: 4px; border-radius: 26px; background: var(--bg-surface); }
@@ -555,14 +562,15 @@
 
   /* ---------- the still frame on a phone ----------
      Google's page around this one bounces when a drag reaches it, and moves the whole app. So the
-     document neither scrolls nor pans here; .page-scroll does, and keeps its overscroll (`contain`
+     document neither scrolls nor pans here; .page-scroll, below the title bar, does, and keeps its overscroll (`contain`
      leaves the iOS bounce, `none` would not). iOS gives a box with nothing to scroll no bounce and
      passes its drag on, so every scroll box has 1px to scroll: .page by its height, the boxes that
      shrink to their content by an ::after just below their edge. */
   @media (max-width: 899.98px) {
     html, body { height: 100%; overflow: hidden; overscroll-behavior: none; touch-action: pinch-zoom; }
-    #shell { position: fixed; inset: 0; }
-    .page-scroll { position: absolute; inset: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; touch-action: auto; }
+    #shell { position: fixed; inset: 0; display: flex; flex-direction: column; }
+    .top { flex: none; }
+    .page-scroll { position: relative; flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; touch-action: auto; }
     .page { min-height: calc(100% + 1px); }
     /* Fixed, but inside the scroll box, where the limit on body does not reach. */
     .ai-form { touch-action: pinch-zoom; }
@@ -2130,6 +2138,7 @@
     if(state.tab!=='ai'||state.search||sheetOpen()||!ASK.items.length) return;
     var box=wideScreen()?document.getElementById('ai-scroll'):pageScroller();
     if(box) box.scrollTop=box.scrollHeight;
+    paintTopLine();
   }
   function askChip(text){ return '<button type="button" class="ai-chip" data-ask="'+esc(text)+'">'+esc(text)+'</button>'; }
   /** The words of an item without an answer. None of them holds a figure of the ledger. */
@@ -4310,6 +4319,13 @@
     var el=pageScroller(); if(!el) return;
     if(el.scrollLeft!==at.x) el.scrollLeft=at.x;
     if(el.scrollTop!==at.y) el.scrollTop=at.y;
+    paintTopLine();
+  }
+  /** The line under the title bar, once the page is more than 4px down. Called where the code sets the
+   *  position too: the scroll event comes late, and not at all when 900px changes what scrolls. */
+  function paintTopLine(){
+    var bar=document.getElementById('top-bar'), el=pageScroller();
+    if(bar) bar.classList[el&&el.scrollTop>4?'add':'remove']('scrolled');
   }
   function goTab(tab){ state.tab=tab; closeLists(); render(); scrollPage({ x:0, y:0 }); }
   function editorOpen(){ return !!(openEdit&&textTxn(openEdit)); }
@@ -4325,18 +4341,18 @@
   }
   // key, label of its button, icon and, where it differs from the label, the page title.
   var PAGES=[['home','首頁',IC_HOME],['analysis','總覽',IC_OVER],['trend','趨勢',IC_TREND],['ai','AI',IC_AI,'AI 總覽']];
-  /** The page frame, mounted once: header, page body, bottom bar, the search page and sheets. */
+  /** The page frame, mounted once: title bar, page body, bottom bar, the search page and sheets. */
   function mountShell(){
     if(document.getElementById('dashboard-content')) return;
     var settingsIcon='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
     var tabs=PAGES.map(function(p){ return '<button type="button" data-tab="'+p[0]+'">'+svgIcon(p[2],24)+'<span>'+p[1]+'</span></button>'; });
     SHEET_HTML={}; SEARCH_HTML=''; AI_HTML={};
-    document.getElementById('app').innerHTML='<div id="shell"><div class="page-scroll" id="page-scroll"><div class="page">'
-      +'<header class="top"><div><h1 id="page-title"></h1><div class="page-sync" id="page-sync" aria-live="polite"></div></div>'
+    document.getElementById('app').innerHTML='<div id="shell"><header class="top" id="top-bar"><div><h1 id="page-title"></h1><div class="page-sync" id="page-sync" aria-live="polite"></div></div>'
       +'<div class="top-acts"><nav class="pills" aria-label="主要頁面">'+PAGES.map(function(p){ return '<button type="button" data-tab="'+p[0]+'">'+p[1]+'</button>'; }).join('')+'</nav>'
       +'<button type="button" class="iconbtn" data-search aria-label="搜尋交易" title="搜尋交易">'+svgIcon(IC_FIND,20)+'</button>'
       +sheetLink()+'<button type="button" class="iconbtn" id="settings-open" data-settings aria-label="開啟設定" title="設定">'+settingsIcon+'</button>'
       +'<button type="button" class="topadd" data-add>'+svgIcon(IC_PLUS,18)+'新增</button></div></header>'
+      +'<div class="page-scroll" id="page-scroll"><div class="page">'
       +'<div id="load-note"></div>'
       +'<div id="dashboard-controls"></div>'
       +'<div class="body-grid"><div class="home-side"><div id="home-card"></div><div id="home-add"></div></div><div id="dashboard-content"></div></div>'
@@ -4351,6 +4367,7 @@
       +'<button type="button" class="search-x" id="search-clear" aria-label="清除搜尋" hidden>'+svgIcon(IC_X,18)+'</button></div></div>'
       +'<div class="search-box" id="search-results" role="region" aria-label="搜尋結果" tabindex="-1"></div></div>'
       +'<div class="sheet-host" id="sheet-list"></div><div class="sheet-host" id="sheet-edit"></div>';
+    document.getElementById('page-scroll').onscroll=paintTopLine;
     var q=document.getElementById('q');
     q.oninput=onSearchInput;
     q.onsearch=onSearchInput;
@@ -4699,7 +4716,8 @@
   document.getElementById('monthpick-cancel').onclick=function(){ closeMonthPicker(false); };
   document.getElementById('monthpick-ok').onclick=function(){ closeMonthPicker(true); };
   document.addEventListener('keydown',monthPickEscape,true);
-  if(typeof window.addEventListener==='function') { window.addEventListener('resize',placeAddForm); window.addEventListener('resize',placeAsk); }
+  if(typeof window.addEventListener==='function') { window.addEventListener('resize',placeAddForm); window.addEventListener('resize',placeAsk);
+    window.addEventListener('scroll',paintTopLine); window.addEventListener('resize',paintTopLine); }
   if(window.visualViewport&&window.visualViewport.addEventListener) ['resize','scroll'].forEach(function(n){ window.visualViewport.addEventListener(n,placeAsk); });
   boot();
 </script>

@@ -670,9 +670,12 @@ const CASES = {
       const p = open({ wide }), page = p.$('page-scroll'), chat = p.$('ai-scroll'), doc = p.document.documentElement;
       page.scrollHeight = 1700; chat.scrollHeight = 900; doc.scrollHeight = 2100;
       const at = () => [page.scrollTop, chat.scrollTop, doc.scrollTop], end = wide ? [0, 900, 0] : [1700, 0, 0];
+      const line = () => p.$('top-bar').classList.contains('scrolled');
       send(p, '這個月花了多少'); assert.deepStrictEqual(at(), end, 'the question, wide: ' + wide);
-      page.scrollTop = chat.scrollTop = 0;
+      assert.strictEqual(line(), !wide, 'the line of the title bar follows the page, not the card');
+      page.scrollTop = chat.scrollTop = 0; p.paintTopLine(); assert.ok(!line());
       reply(p, valid(p, Object.assign({ kind: 'total' }, NOV))); assert.deepStrictEqual(at(), end, 'the answer, wide: ' + wide);
+      assert.strictEqual(line(), !wide);
     });
   },
 
