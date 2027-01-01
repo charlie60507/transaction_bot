@@ -312,11 +312,14 @@ const CASES = {
         assert.deepStrictEqual([p.state.tab, p.state.scope], [tab, scope]);
         assert.strictEqual(p.$('dashboard-content').innerHTML, page, 'the page underneath stays');
         assert.deepStrictEqual(ways.map(w => w.getAttribute('aria-pressed')), [null], 'never the current page');
+        const line = () => p.$('top-bar').classList.contains('scrolled');
         p.pager().scrollTop = 0;   // what the phone keyboard can do
+        p.paintTopLine(); assert.ok(!line());
         p.tap(p.$('search-close'), safari);
         assert.ok(!p.isOpen() && !p.$('shell').inert);
         assert.strictEqual(p.document.body.style.overflow, '');
         assert.strictEqual(p.pager().scrollTop, 340);
+        assert.ok(line(), 'the line under the title bar matches the restored position');
         same(active(p), way, 'the focus is on the control that opened it');
         assert.strictEqual(p.box().innerHTML, '', 'no hidden copy of a row is left');
         assert.deepStrictEqual([p.state.tab, p.state.scope], [tab, scope]);
