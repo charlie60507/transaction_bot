@@ -38,7 +38,7 @@ An observation SHALL open the current rows behind it once they are loaded: the r
 
 ### Requirement: Questions become a checked query
 
-`askLedger` SHALL turn a question into one query of a fixed set: total, top category, top merchant, largest rows, income, subscriptions, month end and comparison, with the periods and filters each accepts. A reply with an unknown or impossible value MUST be refused as invalid, and a combination outside the set as unsupported. No text of the model reaches the page.
+`askLedger` SHALL turn a question into one query of a fixed set: total, top category, top merchant, largest rows, income, subscriptions, month end and comparison, with the periods and filters each accepts. A reply with an unknown or impossible value MUST be refused as invalid, and a combination outside the set as unsupported. No text of the model reaches the page, except a merchant or a word that is literally in the question.
 
 #### Scenario: Unknown category
 
@@ -50,9 +50,92 @@ An observation SHALL open the current rows behind it once they are loaded: the r
 - **WHEN** the owner asks for advice
 - **THEN** the page says that it cannot answer this and offers examples
 
+### Requirement: Words for the whole period
+
+總共, 全部, 一共, 到目前為止, 歷年 and the like SHALL be read as the whole period, unless the question also names a period. A month without a year MUST be read as the most recent one that has begun.
+
+#### Scenario: 這個月總共
+
+- **WHEN** the owner asks 這個月總共花多少？
+- **THEN** the answer is for this month, without a note
+
+#### Scenario: December asked about in January
+
+- **WHEN** the owner asks about 12 月 on 5 January 2027
+- **THEN** the answer is for December 2026
+
+### Requirement: Assumed period
+
+Gemini SHALL report a question without a period as such, and the server then fills in this month and marks the answer as assumed, beside the query and never in it. A follow-up on the question before MUST keep that period unmarked; the month end is always this month. An assumed answer of a kind that accepts the whole period shows `你沒說期間，可以在這裡切換。` and the switch 這個月 / 全部期間.
+
+#### Scenario: No period named
+
+- **WHEN** the owner asks 娛樂花了多少？
+- **THEN** the answer is for this month, with the note and the switch
+
+#### Scenario: This month named
+
+- **WHEN** the owner asks 這個月娛樂花了多少？
+- **THEN** there is no note and no switch
+
+### Requirement: Switching the period
+
+The switch SHALL show the answer for the other period in the same place, from the rows on the page. It MUST send nothing, cost nothing, keep the focus on the segment and announce the new answer. Chips, 看這 N 筆 and what follows on this answer, 重試 included, use the chosen period. Switching an answer further up MUST NOT change the query sent with the next question. The switch stays usable while rows are loading or have failed to load.
+
+#### Scenario: Next question after a switch
+
+- **WHEN** the owner switches the last answer to 全部期間 and asks 都花在哪幾家？
+- **THEN** the query sent with it is the one for the whole period
+
+#### Scenario: Older answer
+
+- **WHEN** the owner switches an answer that others followed
+- **THEN** only that answer changes
+
+### Requirement: 最近
+
+最近 without a number SHALL be the last 30 days, today included. The server works out the dates and MUST ignore dates given by Gemini. The answer shows them without a year and says `「最近」算最近 30 天。`. 最近 with a number is a range up to today.
+
+#### Scenario: Across a year end
+
+- **WHEN** the owner asks 最近花了多少？ on 1 January 2027
+- **THEN** the answer covers 12/3 ～ 1/1
+
+### Requirement: Several categories
+
+A query SHALL hold up to ten categories, and every kind that accepts one accepts the list. One unknown, repeated or refund name MUST refuse the whole reply as invalid; more than ten is unsupported. A total of several names them all and draws one bar each, largest first, which add up to it. A word of the question is named in a note (`「車子」算成這三類。`) only when it stood for all of them.
+
+#### Scenario: One word for three categories
+
+- **WHEN** the owner asks 車子總共花多少？
+- **THEN** the total adds up 汽車, 重機 and 交通, and the note names 車子
+
+#### Scenario: One unknown name
+
+- **WHEN** one of three returned categories was not sent
+- **THEN** the reply is refused and no smaller figure is shown
+
+### Requirement: Leaving one category out
+
+A total of several categories SHALL suggest 不含…呢？ first, naming the category with the most transactions. It MUST be left out when fewer than two categories with spending would remain.
+
+#### Scenario: Two categories
+
+- **WHEN** a total covers two categories
+- **THEN** there is no such suggestion
+
+### Requirement: Accuracy is measured by hand
+
+`test/ask_accuracy.js` SHALL send made-up questions to the real Gemini with the prompt and checks of this repository or of a git ref, and print how often each was read right. It reads the key from `GEMINI_API_KEY` only, MUST NOT print it, and without it sends nothing and exits with an error. It writes nothing and no workflow runs it.
+
+#### Scenario: No key
+
+- **WHEN** the script runs without `GEMINI_API_KEY`
+- **THEN** it says so, sends nothing and exits with a non-zero code
+
 ### Requirement: What is sent to Gemini
 
-For a question the request SHALL hold only fixed instructions, the question, today's date, the category, project and account names and the checked query of the question before. It MUST NOT add transactions, amounts or a merchant list. A question has at most 100 characters. Questions, replies, their costs and the kept report MUST NOT be logged.
+For a question the request SHALL hold only fixed instructions, among them the owner's boundaries of the categories sent, the question, today's date, the category, project and account names and the checked query of the question before. It MUST NOT add transactions, amounts or a merchant list. A question has at most 100 characters. Questions, replies, their costs and the kept report MUST NOT be logged.
 
 #### Scenario: Merchant in the ledger
 
@@ -70,7 +153,7 @@ The page SHALL calculate every answer from its own rows, with the rules of 總�
 
 ### Requirement: Which rows count
 
-Without a category, merchant or project, a question SHALL count daily spending less refunds and name the project spending left out. A category or project counts its consumption. Merchant text counts consumption whose merchant name contains it, projects included, and names its refunds without subtracting them. An account MUST only narrow these to its own rows. An uncategorised transfer never counts.
+Without a category, merchant or project, a question SHALL count daily spending less refunds and name the project spending left out. Categories and projects count their consumption, several of them together. Merchant text counts consumption whose merchant name contains it, projects included, and names its refunds without subtracting them. An account MUST only narrow these to its own rows. An uncategorised transfer never counts.
 
 #### Scenario: One account
 

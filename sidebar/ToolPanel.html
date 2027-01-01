@@ -268,6 +268,10 @@
   .ai-b .retry { margin-top: 10px; }
   @keyframes ai-pulse { to { opacity: .45; } }
   .ai-wait { animation: ai-pulse 1.1s infinite alternate; }
+  .ai-note { margin-top: 6px; font-size: 14px; color: var(--text-muted); }
+  .ai-seg { display: flex; width: fit-content; gap: 4px; margin-top: 10px; padding: 4px; border-radius: 24px; background: var(--bg-raised); line-height: 1.45; }
+  .ai-seg button { min-height: 44px; padding: 0 16px; border-radius: 20px; font-size: 14px; font-weight: 600; color: var(--text-muted); }
+  .ai-seg button[aria-pressed="true"] { background: var(--selected); color: var(--text-primary); }
   .ai-bars { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; line-height: 1.45; }
   .ai-bar { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; color: var(--text-second); }
   .ai-bar span { min-width: 0; } .ai-bar b { flex: none; font-weight: 600; color: var(--text-primary); }
@@ -1814,21 +1818,23 @@
   /**
    * The rows a query is about in scope r:
    *   list  the spending counted, before refunds
-   *   off   refund rows taken off the total (only without a category, merchant or projects)
+   *   off   refund rows taken off the total (only without categories, a merchant or projects)
    *   named refund rows of the merchant, mentioned and not taken off
    *   left  project rows left out of daily spending
    * An account keeps only its own rows of each. `rows` is what the total adds up.
    */
   function askSubject(q,r){
+    var some=q.categories.length>0;
     function mine(t){ return !q.account||sameBank(t.bank,q.account); }
+    function listed(t){ return q.categories.indexOf(catOf(t))>=0; }
     function shop(t){ return String(t.merchant||'').toLowerCase().indexOf(q.merchant.toLowerCase())>=0; }
     function pick(test){ return TXNS.filter(function(t){ return inScope(t,r)&&mine(t)&&test(t); }); }
     var out={ list:[], off:[], named:[], left:[] };
     if(q.merchant){
-      out.list=pick(function(t){ return isConsumption(t)&&shop(t)&&(!q.category||catOf(t)===q.category); });
+      out.list=pick(function(t){ return isConsumption(t)&&shop(t)&&(!some||listed(t)); });
       out.named=pick(function(t){ return isRefund(t)&&shop(t); });
     }
-    else if(q.category) out.list=pick(function(t){ return isConsumption(t)&&catOf(t)===q.category; });
+    else if(some) out.list=pick(function(t){ return isConsumption(t)&&listed(t); });
     else if(q.projects) out.list=pick(function(t){ return isConsumption(t)&&isProjectCat(t.cat); });
     else {
       out.list=dailyOf(r).list.filter(mine); out.off=pick(isRefund);
@@ -1847,10 +1853,13 @@
     if(q.unit==='year') return here?'今年':p.y===NOW.year-1?'去年':p.y+' 年';
     return daySpan(q.start,q.end)+' ';
   }
-  /** What the question is about, after its period: '的飲食', '用富邦的日常支出'. `plain` for daily spending. */
+  /** The dates of a query without a year: '12/7 ～ 1/5'. */
+  function askDates(q){ var a=dayOf(q.start), b=dayOf(q.end); return a.m+'/'+a.d+' ～ '+b.m+'/'+b.d; }
+  /** What the question is about, after its period: '的飲食', '的汽車、交通', '用富邦的日常支出'. `plain` for daily spending. */
   function askAbout(q,plain){
-    return (q.account?'用'+q.account:'')+(q.merchant?'在店名含「'+q.merchant+'」的店'+(q.category?'的'+q.category:'')
-      :q.category?'的'+q.category:q.projects?'的專案支出':plain);
+    var names=q.categories.join('、');
+    return (q.account?'用'+q.account:'')+(q.merchant?'在店名含「'+q.merchant+'」的店'+(names?'的'+names:'')
+      :names?'的'+names:q.projects?'的專案支出':plain);
   }
   /** What a figure leaves out or takes in, said only when there is any. */
   function askNotes(q,s){
@@ -1916,9 +1925,11 @@
     if(q.unit==='all'||!keyCovered(q.start.slice(0,7))) return false;
     return q.kind==='pace'||q.kind==='subscriptions'?!scopeNeedsHistory(askScope(q)):true;
   }
+  /** The suggestions short enough to be asked: ten long category names can be too long. */
+  function askable(list){ return list.filter(function(n){ return Array.from(n.text).length<=ASK_MAX; }); }
   /** A follow-up question with the query it stands for. `more` changes the query. */
   function askNext(text,q,more){
-    var next={ kind:q.kind, unit:q.unit, start:q.start, end:q.end, category:q.category, merchant:q.merchant, account:q.account, projects:q.projects, count:null };
+    var next={ kind:q.kind, unit:q.unit, start:q.start, end:q.end, categories:q.categories, merchant:q.merchant, account:q.account, projects:q.projects, count:null };
     for(var k in more) next[k]=more[k];
     return { text:text, query:next };
   }
@@ -1931,13 +1942,15 @@
    * The answer to a query: { text, bars:[{ name, amount, color }], rows, total, title, next }, or null
    * while it needs rows that are not loaded. `rows` are exactly the rows counted in `total`.
    * Follow-ups never name a merchant from the ledger: tapping one sends its text to Gemini. They add no
-   * more than the category names, which are sent anyway.
+   * more than the category names, which are sent anyway. `recent`: the period was asked for as 最近, so
+   * its dates need no year; the follow-ups keep it, because Gemini reads them.
    */
-  function askAnswer(q){
+  function askAnswer(q,recent){
     if(!askCovered(q)) return null;
-    var r=askScope(q), when=askSpan(q), s=askSubject(q,r), next=[], line=when+askAbout(q,'的日常支出');
-    var where=askNext(when+askAbout(q,'')+'都花在哪幾家？',q,{ kind:'top_merchant' });
-    function answer(text,rows,total,title,bars){ return { text:text, rows:rows, total:total, title:title.trim(), bars:(bars||[]).slice(0,5), next:next.slice(0,2) }; }
+    var r=askScope(q), span=askSpan(q), when=recent?askDates(q)+' ':span, s=askSubject(q,r), next=[], line=when+askAbout(q,'的日常支出');
+    var where=askNext(span+askAbout(q,'')+'都花在哪幾家？',q,{ kind:'top_merchant' });
+    // A ranking shows its first five; `every` is for bars that must add up to the total.
+    function answer(text,rows,total,title,bars,every){ return { text:text, rows:rows, total:total, title:title.trim(), bars:every?bars:(bars||[]).slice(0,5), next:askable(next) }; }
     function bars(items,color){ return items.map(function(x){ return { name:x.name, amount:x.total, color:color(x.name) }; }); }
     function accent(){ return '#a9bae4'; }
     if(q.kind==='pace'){
@@ -1950,8 +1963,8 @@
         +(known?'（'+money(base.ref)+'）':'')+'。'+askNotes(q,s),s.rows,s.total,'這個月的日常支出');
     }
     if(q.kind==='income'){
-      var inc=incomeOf(r,dailyOf(r)).list.filter(function(t){ return (!q.account||sameBank(t.bank,q.account))&&(!q.category||catOf(t)===q.category); });
-      next=[nextMonth(q)]; line=when+(q.account?q.account:'')+(q.category?'的'+q.category:'')+'的收入';
+      var inc=incomeOf(r,dailyOf(r)).list.filter(function(t){ return (!q.account||sameBank(t.bank,q.account))&&(!q.categories.length||q.categories.indexOf(catOf(t))>=0); });
+      next=[nextMonth(q)]; line=when+(q.account?q.account:'')+(q.categories.length?'的'+q.categories.join('、'):'')+'的收入';
       if(!inc.length) return answer(line+'沒有紀錄。',[],0,line);
       return answer(line+'是 '+money(sum(inc))+'，共 '+inc.length+' 筆。',inc,sum(inc),line,bars(rankBy(inc,catOf),function(){ return '#8fc4a8'; }));
     }
@@ -1961,18 +1974,18 @@
       if(!subs.list.length) return answer(line+'沒有扣款。',[],0,line);
       return answer(line+'扣了 '+money(subTotal)+'，共 '+subs.list.length+' 筆。',subs.list,subTotal,line,bars(subs.ranked,accent));
     }
-    if(q.kind==='compare') return compareAnswer(q,s,answer,where);
+    if(q.kind==='compare') return compareAnswer(q,s,answer,where,when);
     if(q.kind==='top_category'){
       var cats=rankBy(s.list,catOf), top=cats[0];
       if(!top) return emptyAnswer();
-      next=[askNext(when+(q.account?'用'+q.account:'')+'的'+top.name+'都花在哪幾家？',q,{ kind:'top_merchant', category:top.name }), nextMonth(q)];
+      next=[askNext(span+(q.account?'用'+q.account:'')+'的'+top.name+'都花在哪幾家？',q,{ kind:'top_merchant', categories:[top.name] }), nextMonth(q)];
       return answer(when+askAbout(q,'')+'花最多的是'+top.name+'，'+money(top.total)+'，占日常支出的 '+shares(cats.map(function(x){ return x.total; }))[0]+'%。'
         +(s.left.length?'專案 '+money(sum(s.left))+' 不算在內。':''),s.list.filter(function(t){ return catOf(t)===top.name; }),top.total,when+askAbout(q,'')+'的'+top.name,bars(cats,catColor));
     }
     if(q.kind==='top_merchant'){
-      var all=q.category||q.projects?s.list:s.list.concat(s.left), shops=rankShops(all), first=shops[0];
+      var all=q.categories.length||q.projects?s.list:s.list.concat(s.left), shops=rankShops(all), first=shops[0];
       if(!first) return emptyAnswer();
-      next=[askNext(when+askAbout(q,'')+'最大的三筆？',q,{ kind:'largest', count:3 }), nextMonth(q)];
+      next=[askNext(span+askAbout(q,'')+'最大的三筆？',q,{ kind:'largest', count:3 }), nextMonth(q)];
       return answer(when+askAbout(q,'')+'花最多的店家是'+first.name+'，'+money(first.total)+'。'+(all.some(function(t){ return isProjectCat(t.cat); })&&!q.projects?'含專案。':''),
         all.filter(function(t){ return shopOf(t)===first.name; }),first.total,when+first.name,bars(shops,accent));
     }
@@ -1988,23 +2001,29 @@
         big,sum(big),line+'最大的 '+big.length+' 筆',big.map(function(t){ return { name:shopOf(t)+' · '+dayName(t.y,t.m,t.d), amount:t.amount, color:accent() }; }));
     }
     // total. A finished month is also set against the month before it.
-    var text=line+(q.category||q.merchant?'花了 ':'是 ')+money(s.total)+'，共 '+s.list.length+' 筆'+(s.list.length&&!s.off.length?'，平均一筆 '+money(s.total/s.list.length):'')+'。'+askNotes(q,s);
+    var text=line+(q.categories.length||q.merchant?'花了 ':'是 ')+money(s.total)+'，共 '+s.list.length+' 筆'+(s.list.length&&!s.off.length?'，平均一筆 '+money(s.total/s.list.length):'')+'。'+askNotes(q,s);
     if(q.unit==='month'&&q.end<=todayKey()){
       var pair=comparePair(q), change; if(!pair) return null;
       change=changeText(pair);
       text+=pair.edge?edgeText(pair):change?(change==='差不多'?'和前一個月差不多。':'比前一個月'+change+'。'):'';
     }
     next=q.merchant?[nextMonth(q)]:[where,nextMonth(q)];
-    return answer(text,s.rows,s.total,line);
+    if(q.categories.length<2) return answer(text,s.rows,s.total,line);
+    // Several categories: what each of them adds to the total, and a question without the busiest one.
+    var parts=q.categories.map(function(c){ var own=s.list.filter(function(t){ return catOf(t)===c; }); return { name:c, n:own.length, total:sum(own) }; });
+    var busy=parts.reduce(function(a,b){ return b.n>a.n?b:a; }), left=parts.filter(function(x){ return x!==busy; });
+    if(left.filter(function(x){ return x.total>0; }).length>1)
+      next.unshift(askNext('不含'+busy.name+'呢？',q,{ categories:left.map(function(x){ return x.name; }) }));
+    return answer(text,s.rows,s.total,line,bars(parts.slice().sort(function(a,b){ return b.total-a.total; }),accent),true);
 
     function emptyAnswer(){
       next=[nextMonth(q)];
       return answer(line+'沒有支出紀錄。'+askNotes(q,s),[],0,line);
     }
   }
-  function compareAnswer(q,s,answer,where){
+  function compareAnswer(q,s,answer,where,when){
     var pair=comparePair(q); if(!pair) return null;
-    var sp=pair.spans, cur=pair.cur, prev=pair.prev, today=q.unit==='day'&&q.start===todayKey(), when=askSpan(q), about=askAbout(q,'的日常支出');
+    var sp=pair.spans, cur=pair.cur, prev=pair.prev, today=q.unit==='day'&&q.start===todayKey(), about=askAbout(q,'的日常支出');
     var unitName={ week:'上週', month:'上個月', year:'去年' }[q.unit];
     var before=sp.running?unitName+(sp.shortDays?'':'同期'):askSpan({ unit:q.unit, start:sp.prevFrom, end:sp.prevTo }).trim(), now=when.trim()+(sp.running?'到今天':'');
     var text=now+about+'是 '+money(cur.total), change=changeText(pair);
@@ -2016,7 +2035,7 @@
     text+=askNotes(q,{ off:cur.off, named:cur.named, left:cur.left, list:cur.list.concat(prev.list) });
     if(pair.later&&pair.later.rows.length) text+='另有 '+pair.later.rows.length+' 筆日期在今天之後，共 '+money(pair.later.total)+'，沒有列入比較。';
     var a=answer(text,cur.rows,cur.total,now+about,pair.edge==='none'?[]:[{ name:now, amount:cur.total, color:'#a9bae4' },{ name:before, amount:prev.total, color:'#a9bae4' }]);
-    a.next=q.merchant?[]:[where];
+    a.next=q.merchant?[]:askable([where]);
     return a;
   }
 
@@ -2025,8 +2044,13 @@
   // An item: { q, state, prev, query, reason, cost }, state 'wait', 'done', 'fail', 'no' (cannot be answered)
   // or 'date' (the page is older than today); prev is the query the question may follow on, cost what
   // its latest attempt cost (null: cannot be estimated, undefined: Gemini did not respond).
+  // marks is how the server read the question: { assumed, recent, word }. An answer for an assumed period
+  // can be switched: periods then holds its query for this month and for the whole period, and query is
+  // the one shown. A follow-up keeps the very object it follows on, which tells switchAsk whom to change.
   // costs has { q, cost } for every response, so 重試 adds one.
   var ASK_MAX=100, ASK={ items:[], costs:[], prev:null, seq:0 }, askComposing=false;
+  /** The kinds that accept the whole period. */
+  var ASK_SWITCH=['total','top_category','top_merchant','largest','income'];
   var ASK_IDEAS=['這個月哪裡花最多？','上個月吃飯花了多少？','今年最大的三筆是什麼？','這個月會超過平常嗎？'];
   var ASK_FAIL={ nokey:'還沒有設定 Gemini 金鑰，現在無法回答。', network:'連線失敗，沒有得到回答。', quota:'Gemini 的用量已經到上限，請稍後再試。',
     service:'Gemini 暫時無法使用，請稍後再試。', invalid:'這次沒有看懂問題，請重試，或換個說法。', names:'帳戶或類別的名稱太多或太長，無法送出問題。',
@@ -2057,7 +2081,7 @@
         if(!res||!res.today) settle('fail',(res&&res.reason)||'service');
         // 今天 and 這個月 of the server and of this page are not the same any more.
         else if(res.today!==todayKey()){ ASK.prev=null; settle('date'); }
-        else if(res.ok&&res.query){ item.query=ASK.prev=res.query; settle('done'); }
+        else if(res.ok&&res.query){ takeQuery(item,res.query,res.marks||{}); settle('done'); }
         else if(res.reason==='unsupported') settle('no');
         else { if(res.reason==='previous') item.prev=ASK.prev=null; settle('fail',res.reason); }
       })
@@ -2065,6 +2089,25 @@
       .askLedger(JSON.stringify({ question:item.q, categories:distinctCats().filter(function(c){ return c!=='退款'; }),
         projects:PROJECTS.map(function(p){ return p.name; }), accounts:distinctBanks(), previous:item.prev }));
     render(); showNewest();
+  }
+  function takeQuery(item,query,marks){
+    item.query=ASK.prev=query; item.marks=marks;
+    item.periods=marks.assumed&&ASK_SWITCH.indexOf(query.kind)>=0?{ month:query, all:Object.assign({},query,{ unit:'all', start:null, end:null }) }:null;
+  }
+  /** Show an answer for the other period, from the rows on the page: nothing is sent and nothing costs.
+   *  What follows on this answer goes on with the chosen period, 重試 of a failed question included. */
+  function switchAsk(i,to){
+    var item=ASK.items[i], old=item&&item.query, next=item&&item.periods&&item.periods[to];
+    if(!next) return;
+    if(next!==old){
+      item.query=next;
+      if(ASK.prev===old) ASK.prev=next;
+      ASK.items.forEach(function(m){ if(m.prev===old) m.prev=next; });
+      repaint(); sayAnswer(item);
+    }
+    // The repaint replaced the pressed segment, and Safari never focused it.
+    var el=document.querySelector('[data-askperiod="'+to+'"][data-askitem="'+i+'"]');
+    if(el&&el.focus) el.focus({ preventScroll:true });
   }
   function clearAsk(){ ASK={ items:[], costs:[], prev:null, seq:ASK.seq+1 }; render(); }
   function submitAsk(){
@@ -2128,9 +2171,21 @@
       return '<div class="cost-r"><span>'+costMonthName(x.m,month.slice(0,4))+(x.cost===null?'':'<span class="muted"> · '+x.n+' 題</span>')+'</span><span>'+(x.cost===null?'暫時讀不到':ntd(x.cost))+'</span></div>'; }).join('');
     return sheetFrame('提問花費',costMonthName(month,''),'<div class="cost num">'+h+'<p>依 Gemini 回報的用量估算，不是 Google 帳單。只算這一頁的提問，不含 LINE 記帳和自動分類。</p></div>','');
   }
+  /** The answer of an item, or null without one or while its rows are missing. */
+  function itemAnswer(m){ return m.state==='done'?askAnswer(m.query,m.marks.recent):null; }
+  /** How the question was read, where that was a guess: the period with its switch, and the word that
+   *  stood for several categories. */
+  function askRead(m,i){
+    var n=m.query.categories.length;
+    function note(text){ return '<p class="ai-note">'+esc(text)+'</p>'; }
+    function seg(to,text){ return '<button type="button" data-askperiod="'+to+'" data-askitem="'+i+'" aria-pressed="'+(m.query===m.periods[to])+'">'+text+'</button>'; }
+    return (m.periods?note('你沒說期間，可以在這裡切換。'):m.marks.recent?note('「最近」算最近 30 天。'):'')
+      +(m.marks.word&&n>1?note('「'+m.marks.word+'」算成這'+'兩三四五六七八九十'.charAt(n-2)+'類。'):'')
+      +(m.periods?'<div class="ai-seg" role="group" aria-label="期間">'+seg('month','這個月')+seg('all','全部期間')+'</div>':'');
+  }
   /** Read a settled answer out without announcing the whole conversation again. */
   function sayAnswer(item){
-    var a=item.state==='done'?askAnswer(item.query):null, el=document.getElementById('ai-live');
+    var a=itemAnswer(item), el=document.getElementById('ai-live');
     if(el) el.textContent=item.state==='done'?(a?a.text:historyWaitText()):askPlain(item);
   }
   /** Bring the newest message into view: the page on a phone, the chat card on a wide screen. */
@@ -2147,17 +2202,17 @@
       :Object.prototype.hasOwnProperty.call(ASK_FAIL,m.reason)?ASK_FAIL[m.reason]:ASK_FAIL.service;
   }
   function askItem(m,i){
-    var last=i===ASK.items.length-1, chips='', body, a=m.state==='done'?askAnswer(m.query):null;
+    var last=i===ASK.items.length-1, chips='', body, a=itemAnswer(m), read=m.state==='done'?askRead(m,i):'';
     if(a){
       var top=a.bars.reduce(function(x,b){ return Math.max(x,b.amount); },0);
-      body='<p class="num">'+esc(a.text)+'</p>';
+      body='<p class="num">'+esc(a.text)+'</p>'+read;
       if(a.bars.length) body+='<div class="ai-bars">'+a.bars.map(function(b){
         return '<div><div class="ai-bar"><span>'+esc(b.name)+'</span><b class="num">'+money(b.amount)+'</b></div><div class="ai-track"><i style="width:'
           +(top>0?Math.max(0,b.amount)/top*100:0).toFixed(1)+'%;background:'+b.color+'"></i></div></div>';
       }).join('')+'</div>';
       if(a.rows.length) body+='<button type="button" class="ai-rows num" data-askrows="'+i+'">看這 '+a.rows.length+' 筆</button>';
       if(last) chips=a.next.map(function(n){ return askChip(n.text); }).join('');
-    } else if(m.state==='done') body='<p class="muted num">'+(HISTORY.failed?'完整歷史載入失敗，目前只有 '+historyFromText()+' 起的交易。':historyWaitText())+'</p>'+historyRetry();
+    } else if(m.state==='done') body='<p class="muted num">'+(HISTORY.failed?'完整歷史載入失敗，目前只有 '+historyFromText()+' 起的交易。':historyWaitText())+'</p>'+historyRetry()+read;
     else {
       body='<p class="'+(m.state==='wait'?'muted ai-wait':'')+'">'+askPlain(m)+'</p>';
       if(m.state==='fail'&&last) body+='<button type="button" class="retry" data-askretry="'+i+'">重試</button>';
@@ -2267,7 +2322,7 @@
       rows:TXNS.filter(function(t){ return t.posted&&daysAgo(t)<=INBOX_DONE_DAYS; }).sort(newestFirst) };
     // The rows behind an answer come from its query, run again: the list and the text cannot differ.
     if(openList.kind==='ask'){
-      var a=askAnswer(openList.query), got=a?a.rows.slice():[];
+      var a=askAnswer(openList.query,openList.recent), got=a?a.rows.slice():[];
       if(openList.query.kind!=='largest') got.sort(newestFirst);
       return { title:a?a.title:'', rows:got, full:true, sub:a?(got.length?got.length+' 筆 · $'+fmt(a.total):'沒有交易'):historyWaitText() };
     }
@@ -4504,9 +4559,10 @@
     function talk(run){ return function(){ run(this); var el=document.getElementById('ai-talk'); if(el.focus) el.focus({ preventScroll:true }); }; }
     app.querySelectorAll('[data-ask]').forEach(function(b){ b.onclick=talk(function(el){ ask(el.getAttribute('data-ask')); }); });
     app.querySelectorAll('[data-askretry]').forEach(function(b){ b.onclick=talk(function(el){ var m=ASK.items[+el.getAttribute('data-askretry')]; if(m&&!askBusy()) sendAsk(m); }); });
+    app.querySelectorAll('[data-askperiod]').forEach(function(b){ b.onclick=function(){ switchAsk(+this.getAttribute('data-askitem'),this.getAttribute('data-askperiod')); }; });
     app.querySelectorAll('[data-askclear]').forEach(function(b){ b.onclick=talk(clearAsk); });
     app.querySelectorAll('[data-askcost]').forEach(function(b){ b.onclick=function(){ openRowList(function(){ openList={ kind:'cost' }; }, this); }; });
-    app.querySelectorAll('[data-askrows]').forEach(function(b){ b.onclick=function(){ var m=ASK.items[+this.getAttribute('data-askrows')]; openRowList(function(){ openList={ kind:'ask', query:m.query }; }); }; });
+    app.querySelectorAll('[data-askrows]').forEach(function(b){ b.onclick=function(){ var m=ASK.items[+this.getAttribute('data-askrows')]; openRowList(function(){ openList={ kind:'ask', query:m.query, recent:m.marks.recent }; }); }; });
     app.querySelectorAll('[data-wobs]').forEach(function(b){ b.onclick=function(){ var i=+this.getAttribute('data-wobs'); openRowList(function(){ openList={ kind:'week', i:i }; }); }; });
     app.querySelectorAll('[data-listall]').forEach(function(b){ b.onclick=function(){ LIST_ALL=true; render(); }; });
     app.querySelectorAll('[data-listclose]').forEach(function(b){ b.onclick=closeList; });
