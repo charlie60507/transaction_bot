@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>沒說期間</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#121418;color-scheme:dark}
+*{scrollbar-width:none}
+button{border:0;background:none;color:inherit;font:inherit;cursor:pointer;padding:0}
+button:focus-visible{outline:2px solid #a9bae4;outline-offset:2px}
+input::placeholder{color:#a3a8b4}
+</style>
+</helmet>
+<div style="position:relative;width:390px;height:844px;overflow:hidden;background:#121418;color:#e6e8ec;font-family:system-ui,-apple-system,'PingFang TC','Noto Sans TC',sans-serif;font-size:15px;line-height:1.45">
+<div ref="{{ scroller }}" style="position:absolute;inset:0 0 156px;overflow-y:auto;padding:16px 16px 12px;box-sizing:border-box">
+<header style="display:flex;align-items:center;justify-content:space-between;min-height:52px;padding:0 4px;margin-bottom:10px"><div><h1 style="margin:0;font-size:24px;line-height:1.2">AI 總覽</h1><div style="font-size:13px;color:#a3a8b4">剛剛更新</div></div><div aria-hidden="true" style="display:flex;margin-right:-8px"><span style="display:grid;place-items:center;width:44px;height:44px;border-radius:14px;flex:none;color:#a3a8b4"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16.2 16.2 20.5 20.5"></path></svg></span></div></header>
+<section style="padding:18px 20px 16px;border-radius:24px;background:#191c22">
+<div style="display:flex;justify-content:space-between;gap:12px;font-size:13px;color:#a3a8b4"><h2 style="margin:0;font-size:14px;font-weight:500">每週消費回顧</h2><span>12/21 ～ 12/27</span></div>
+<p style="margin:6px 0 0;font-size:21px;line-height:1.35;font-weight:700">本月花費和平常差不多</p>
+<div style="display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:14px 16px;margin-top:16px">
+<div><div style="font-size:13px;color:#a3a8b4">本週日常</div><b style="font-size:18px">$4,260</b></div><div><div style="font-size:13px;color:#a3a8b4">本月至今</div><b style="font-size:18px">$17,300</b></div></div>
+</section><section aria-label="問問你的帳" style="display:flex;flex-direction:column;gap:14px;margin-top:24px"><div style="display:flex;align-items:flex-start;justify-content:space-between;padding:0 4px">
+<div><h2 style="margin:0;font-size:20px;line-height:1.45">問問你的帳</h2>
+<button type="button" onClick="{{ openCost }}" aria-haspopup="dialog" style="display:flex;align-items:center;gap:4px;min-height:44px;margin:-6px 0 -8px;font-size:13px;color:#a3a8b4;font-variant-numeric:tabular-nums"><span>{{ monthLine }}</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg></button></div>
+<sc-if value="{{ hasItems }}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{ clear }}" style="flex:none;min-height:44px;margin-top:-7px;padding:0 0 0 12px;color:#a9bae4;font-size:14px;font-weight:600">清除對話</button></sc-if></div>
+<sc-if value="{{ noItems }}" hint-placeholder-val="{{ false }}"><div style="border-radius:20px;background:#191c22;overflow:hidden"><sc-for list="{{ ideas }}" as="d" hint-placeholder-count="4"><button type="button" onClick="{{ d.go }}" style="width:100%;min-height:52px;padding:0 16px;display:flex;align-items:center;justify-content:space-between;text-align:left;font-size:16px"><span>{{ d.text }}</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg></button></sc-for></div></sc-if>
+<sc-for list="{{ items }}" as="m" hint-placeholder-count="2"><div style="display:flex;flex-direction:column;gap:10px">
+<div style="align-self:flex-end;max-width:82%;padding:10px 16px;border-radius:20px 20px 6px 20px;background:#343b4d;font-size:16px;overflow-wrap:anywhere">{{ m.q }}</div>
+<div style="display:flex;gap:10px;align-items:flex-start"><span style="flex:none;width:32px;height:32px;border-radius:11px;display:grid;place-items:center;background:#343b4d;color:#c3d0f0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4.5l1.7 4.8 4.8 1.7-4.8 1.7L11 17.5l-1.7-4.8L4.5 11l4.8-1.7zM18.5 15.5v5M16 18h5"></path></svg></span>
+<div style="flex:1;min-width:0;padding-top:4px;font-size:16px;line-height:1.55;font-variant-numeric:tabular-nums">
+<sc-if value="{{ m.wait }}" hint-placeholder-val="{{ false }}"><p style="margin:0;color:#a3a8b4">正在看你的帳…</p></sc-if>
+<sc-if value="{{ m.done }}" hint-placeholder-val="{{ true }}"><p style="margin:0">{{ m.text }}</p>
+<sc-if value="{{ m.hasNote }}" hint-placeholder-val="{{ true }}"><p style="margin:6px 0 0;font-size:14px;color:#a3a8b4">{{ m.note }}</p></sc-if>
+<sc-if value="{{ m.hasSeg }}" hint-placeholder-val="{{ true }}"><div role="group" aria-label="期間" style="display:inline-flex;gap:4px;margin-top:10px;padding:4px;border-radius:24px;background:#222630;line-height:1.45"><button type="button" onClick="{{ m.toMonth }}" aria-pressed="{{ m.isMonth }}" style="{{ m.monthStyle }}">這個月</button><button type="button" onClick="{{ m.toAll }}" aria-pressed="{{ m.isAll }}" style="{{ m.allStyle }}">全部期間</button></div></sc-if>
+<sc-if value="{{ m.hasBars }}" hint-placeholder-val="{{ true }}"><div style="display:flex;flex-direction:column;gap:10px;margin-top:10px;line-height:1.45"><sc-for list="{{ m.bars }}" as="b" hint-placeholder-count="3"><div><div style="display:flex;justify-content:space-between;gap:12px;font-size:14px;color:#c5c9d2"><span>{{ b.name }}</span><b style="flex:none;font-weight:600;color:#e6e8ec">{{ b.amount }}</b></div><div style="height:6px;margin-top:4px;border-radius:3px;background:#2b303a"><div style="{{ b.style }}"></div></div></div></sc-for></div></sc-if>
+<p style="margin:8px 0 0;font-size:13px;color:#a3a8b4">{{ m.costText }}</p></sc-if>
+</div></div></div></sc-for>
+<sc-if value="{{ showChips }}" hint-placeholder-val="{{ true }}"><div style="display:flex;flex-wrap:wrap;gap:8px;padding-left:42px"><sc-for list="{{ chips }}" as="c" hint-placeholder-count="2"><button type="button" onClick="{{ c.go }}" style="min-height:44px;padding:8px 16px;border-radius:22px;box-shadow:inset 0 0 0 1px #3a4152;color:#c5c9d2;font-size:14px;text-align:left">{{ c.text }}</button></sc-for></div></sc-if></section></div>
+<form onSubmit="{{ submit }}" style="position:absolute;left:0;right:0;bottom:88px;padding:8px 16px 12px;background:#121418"><div style="display:flex;align-items:center;gap:6px;padding:4px 4px 4px 18px;border-radius:26px;background:#222630"><input type="text" value="{{ draft }}" onChange="{{ type }}" aria-label="問你的帳" placeholder="例如：上個月吃飯花了多少？" autocomplete="off" style="flex:1;min-width:0;height:44px;border:0;background:none;color:#e6e8ec;font:inherit;font-size:16px;outline:none"><button type="submit" aria-label="送出問題" style="flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:#a9bae4;color:#12151c"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5.5M6 11l6-6 6 6"></path></svg></button></div></form>
+<div style="position:absolute;left:0;right:0;bottom:0;box-sizing:border-box;height:88px;padding:8px 10px 0;display:grid;grid-template-columns:repeat(5, minmax(0, 1fr));background:#191c22;border-top:1px solid #2b303a"><div style="min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px;font-weight:600;color:#a3a8b4"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h12V9.5"></path></svg><span>首頁</span></div><div style="min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px;font-weight:600;color:#a3a8b4"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 1 0 8.5 8.5H12zM15.5 3.8a8.5 8.5 0 0 1 4.7 4.7h-4.7z"></path></svg><span>總覽</span></div><div style="justify-self:center;width:58px;height:58px;margin-top:-4px;border-radius:20px;display:grid;place-items:center;background:#a9bae4;color:#12151c"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></div><div style="min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px;font-weight:600;color:#a3a8b4"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20v-7M12 20V5M19 20v-10"></path></svg><span>趨勢</span></div><div style="min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px;font-weight:600;color:#c3d0f0"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4.5l1.7 4.8 4.8 1.7-4.8 1.7L11 17.5l-1.7-4.8L4.5 11l4.8-1.7zM18.5 15.5v5M16 18h5"></path></svg><span>AI</span></div></div>
+<sc-if value="{{ costOpen }}" hint-placeholder-val="{{ false }}"><div style="position:absolute;inset:0;z-index:5;display:flex;align-items:flex-end">
+<button type="button" onClick="{{ closeCost }}" aria-label="關閉提問花費" tabindex="-1" style="position:absolute;inset:0;background:rgba(8,10,14,.66)"></button>
+<div role="dialog" aria-modal="true" aria-label="提問花費" style="position:relative;box-sizing:border-box;overflow-y:auto;background:#191c22;width:100%;max-height:92%;padding:20px 16px 28px;border-radius:28px 28px 0 0;font-variant-numeric:tabular-nums">
+<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 4px 8px"><div><h2 style="margin:0;font-size:20px">提問花費</h2><div style="font-size:14px;color:#a3a8b4">2027 年 1 月</div></div><button type="button" onClick="{{ closeCost }}" aria-label="關閉" style="display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#222630"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+<div style="padding:4px"><div style="font-size:32px;font-weight:700;line-height:1.3">{{ monthBig }}</div><div style="font-size:14px;color:#a3a8b4">{{ monthSub }}</div></div>
+<sc-if value="{{ hasDone }}" hint-placeholder-val="{{ true }}"><h3 style="margin:18px 4px 4px;font-size:14px;font-weight:600;color:#c5c9d2">這次對話</h3><sc-for list="{{ doneItems }}" as="m" hint-placeholder-count="2"><div style="display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:44px;padding:6px 4px;border-top:1px solid #2b303a;font-size:15px"><span style="min-width:0;overflow-wrap:anywhere">{{ m.q }}</span><span style="flex:none;color:#c5c9d2">{{ m.short }}</span></div></sc-for></sc-if>
+<h3 style="margin:18px 4px 4px;font-size:14px;font-weight:600;color:#c5c9d2">過去幾個月</h3>
+<sc-for list="{{ past }}" as="p" hint-placeholder-count="2"><div style="display:flex;justify-content:space-between;align-items:center;min-height:44px;padding:0 4px;border-top:1px solid #2b303a;font-size:15px"><span>{{ p.m }}<span style="color:#a3a8b4">{{ p.n }}</span></span><span>{{ p.c }}</span></div></sc-for>
+<p style="margin:14px 4px 0;font-size:13px;line-height:1.55;color:#a3a8b4">依 Gemini 回報的用量估算，不是 Google 帳單。只算這一頁的提問，不含 LINE 記帳和自動分類。</p>
+</div></div></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+// Sample figures only. Recognises a few questions; the real page lets Gemini read them.
+const nt=v=>v<0.01?'不到 NT$0.01':'NT$'+v.toFixed(2);
+const IDEAS=['娛樂花了多少？','娛樂總共花多少？','車子總共花多少？','最近花了多少？'];
+const A={
+ house:{note:'你沒說期間，可以在這裡切換。',month:{text:'這個月的娛樂沒有支出紀錄。'},all:{text:'全部期間的娛樂花了 $48,230，共 18 筆，平均一筆 $2,679。'},next:['娛樂總共花多少？','車子總共花多少？']},
+ houseAll:{text:'全部期間的娛樂花了 $48,230，共 18 筆，平均一筆 $2,679。',next:['那這個月呢？','車子總共花多少？']},
+ houseMonth:{text:'這個月的娛樂沒有支出紀錄。',next:['娛樂總共花多少？','最近花了多少？']},
+ car:{text:'全部期間的汽車、交通、重機花了 $146,550，共 163 筆，平均一筆 $899。',note:'「車子」算成這三類。',bars:[['汽車',86400],['交通',41250],['重機',18900]],next:['不含交通呢？','最近花了多少？']},
+ carOwn:{text:'全部期間的汽車、重機花了 $105,300，共 21 筆，平均一筆 $5,014。',bars:[['汽車',86400],['重機',18900]],next:['車子總共花多少？','最近花了多少？']},
+ recent:{text:'12/3 ～ 1/1 的日常支出是 $17,640，共 58 筆，平均一筆 $304。',note:'「最近」算最近 30 天。',next:['12 月花了多少？','娛樂花了多少？']},
+ dec:{text:'2026 年 12 月的日常支出是 $18,120，共 61 筆，平均一筆 $297。',next:['最近花了多少？','娛樂花了多少？']},
+ no:{text:'預覽只認得幾個問題，可以試試下面這些。',next:['娛樂花了多少？','車子總共花多少？']}
+};
+const pick=q=>/不含交通/.test(q)?'carOwn':/車/.test(q)?'car':/最近/.test(q)?'recent':/(12|十二) ?月/.test(q)?'dec':/那這個月/.test(q)?'houseMonth':/娛樂/.test(q)?(/總共|全部|一共|歷年|到目前/.test(q)?'houseAll':/這個月/.test(q)?'houseMonth':'house'):'no';
+const seg=on=>({minHeight:'44px',padding:'0 16px',borderRadius:'20px',fontSize:'14px',fontWeight:600,background:on?'#343b4d':'transparent',color:on?'#e6e8ec':'#a3a8b4'});
+const COST=0.012;
+class Component extends DCLogic {
+ constructor(props){ super(props); this.el=null; this.scroller=e=>{ this.el=e; };
+  this.state={ items:["娛樂花了多少？"].map(q=>({q,k:pick(q),all:false,wait:false})), extraN:0, draft:'', open:false }; }
+ componentDidMount(){ this.down(); }
+ componentWillUnmount(){ clearTimeout(this.t); }
+ down(){ setTimeout(()=>{ if(this.el) this.el.scrollTop=this.el.scrollHeight; },30); }
+ ask(q){ q=String(q||'').trim(); if(!q||this.state.items.some(m=>m.wait)) return;
+  this.setState(s=>({items:s.items.concat({q,k:pick(q),all:false,wait:true}),draft:''})); this.down();
+  this.t=setTimeout(()=>{ this.setState(s=>({items:s.items.map(m=>({...m,wait:false}))})); this.down(); },900); }
+ span(i,all){ this.setState(s=>({items:s.items.map((m,j)=>j===i?{...m,all}:m)})); }
+ renderVals(){
+  const s=this.state, items=s.items.map((m,i)=>{ const a=A[m.k], two=!!a.all, v=two?(m.all?a.all:a.month):a, bars=v.bars||[];
+   return { q:m.q, wait:m.wait, done:!m.wait, text:v.text, hasBars:bars.length>0, hasNote:!!a.note, note:a.note||'', hasSeg:two,
+    isMonth:!m.all, isAll:m.all, monthStyle:seg(!m.all), allStyle:seg(m.all), toMonth:()=>this.span(i,false), toAll:()=>this.span(i,true),
+    short:nt(COST), costText:'這題約 '+nt(COST),
+    bars:bars.map(b=>({name:b[0],amount:'$'+b[1].toLocaleString('en-US'),style:{height:'6px',borderRadius:'3px',background:'#a9bae4',width:(b[1]/bars[0][1]*100)+'%'}})) }; });
+  const done=items.filter(m=>m.done), n=6+s.extraN+done.length, total=n*COST, last=s.items[s.items.length-1];
+  const go=t=>({text:t,go:()=>this.ask(t)});
+  return { scroller:this.scroller, items, doneItems:done, hasDone:done.length>0, hasItems:items.length>0, noItems:!items.length,
+   ideas:IDEAS.map(go), chips:last?A[last.k].next.map(go):[], showChips:items.length>0&&done.length===items.length,
+   monthLine:'本月約 '+nt(total)+' · '+n+' 題', monthBig:'約 '+nt(total), monthSub:n+' 題，平均一題 '+nt(COST),
+   past:[{m:'12 月',n:' · 19 題',c:nt(0.23)}],
+   draft:s.draft, type:e=>this.setState({draft:e.target.value}), submit:e=>{ e.preventDefault(); this.ask(this.state.draft); },
+   clear:()=>{ clearTimeout(this.t); this.setState({items:[],extraN:s.extraN+done.length}); },
+   costOpen:s.open, openCost:()=>this.setState({open:true}), closeCost:()=>this.setState({open:false}) };
+ }
+}
+</script>
+</body>
+</html>
