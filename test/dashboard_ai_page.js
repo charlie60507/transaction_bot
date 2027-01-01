@@ -73,7 +73,7 @@ function open(opts) {
 }
 function type(p, text) { const a = p.$('ask'); a.value = text; a.oninput.call(a, {}); return a; }
 function send(p, text) { type(p, text); p.tap(p.$('ask-send')); return p.last('askLedger'); }
-function reply(p, query, today) { p.last('askLedger').success({ ok: true, query, today: today || p.todayKey() }); }
+function reply(p, query, today, marks) { p.last('askLedger').success({ ok: true, query, today: today || p.todayKey(), marks: Object.assign({ assumed: false, recent: false, word: null }, marks) }); }
 /** The newest message: its text, bars, chips and the button of its rows. */
 function newest(p) {
   const all = p.document.querySelectorAll('.ai-item'), el = all[all.length - 1], b = el.querySelector('.ai-b'), rows = el.querySelector('[data-askrows]');
@@ -82,9 +82,9 @@ function newest(p) {
     chips: p.document.querySelectorAll('.ai-chips [data-ask]').map(x => x.textContent), retry: el.querySelector('[data-askretry]') };
 }
 /** Ask with a raw reply of Gemini: the validated query and what is drawn. */
-function asked(p, raw) {
+function asked(p, raw, marks) {
   const query = valid(p, raw);
-  send(p, '問題'); reply(p, query);
+  send(p, '問題'); reply(p, query, null, marks);
   return Object.assign(newest(p), { query, a: p.askAnswer(query) });
 }
 const ids = list => Array.from(list, t => t.rowId).sort();
@@ -103,18 +103,24 @@ const key = t => t.y + '-' + ('0' + t.m).slice(-2) + '-' + ('0' + t.d).slice(-2)
 const spent = t => t.type === '支出' || (t.type === '轉帳' && t.cat !== '' && t.cat !== '未分類');
 const back = t => t.type === '收入' && t.cat === '退款';
 const total = list => list.reduce((s, t) => s + (back(t) ? -t.amount : t.amount), 0);
+const named = f => f.categories || (f.category ? [f.category] : []);
 /** The rows a subject counts from `from` to `to`, by the table of the issue. */
 function expected(rows, f, from, to) {
+  const cats = named(f);
   return rows.filter(t => key(t) >= from && key(t) <= to && (!f.account || t.bank === f.account)).filter(t => {
-    if (f.merchant) return spent(t) && t.merchant.toUpperCase().includes(f.merchant.toUpperCase()) && (!f.category || t.cat === f.category);
-    if (f.category) return spent(t) && t.cat === f.category;
+    if (f.merchant) return spent(t) && t.merchant.toUpperCase().includes(f.merchant.toUpperCase()) && (!cats.length || cats.includes(t.cat));
+    if (cats.length) return spent(t) && cats.includes(t.cat);
     if (f.projects) return spent(t) && t.cat === '婚禮';
     return (spent(t) && t.cat !== '婚禮') || back(t);
   });
 }
 const SUBJECTS = [{}, { category: '飲食' }, { category: '未分類' }, { category: '婚禮' }, { projects: true }, { merchant: '好鄰居' },
   { merchant: 'CAFE' }, { merchant: '好鄰居', category: '婚禮' }, { account: '富邦' }, { account: '國泰' }, { account: '富邦', merchant: '好鄰居' },
-  { account: '國泰', category: '飲食' }, { account: '國泰', projects: true }];
+  { account: '國泰', category: '飲食' }, { account: '國泰', projects: true },
+  { categories: ['飲食', '家居'] }, { categories: ['未分類', '婚禮', '飲食', '數位', '交通'] }, { categories: ['家居', '飲食', '交通'], account: '富邦' },
+  { merchant: '好鄰居', categories: ['飲食', '婚禮'] }];
+/** Every category of the fixture and two without a row: ten names. */
+const TEN = ['飲食', '家居', '交通', '數位', '個人', '未分類', '婚禮', '空的', '也是空的', '薪水'];
 const NOV = { unit: 'month', start: '2026-11-01' }, OCT = { unit: 'month', start: '2026-10-01' };
 
 // ---------------------------------------------------------------- the weekly report
@@ -141,6 +147,33 @@ const lastLine = p => p.document.querySelectorAll('.ai-b').pop().children.slice(
 function paid(p, cost, costs) { p.last('askLedger').success({ ok: true, query: valid(p, { kind: 'total' }), today: p.todayKey(), cost, costs }); }
 /** The text of the sheet; this document puts an element's own text (the month) before its children (the title). */
 function openCosts(p) { p.tap(p.document.querySelector('[data-askcost]')); return p.document.querySelector('.sheet').textContent; }
+
+/** One-category answers of the page before #129: kind, period, category, text, bars, rows, chips. */
+const RECORDED = [
+  ['total','month','飲食','這個月的飲食花了 $4,312，共 5 筆，平均一筆 $862。',[],['x54','x63','x64','x70','x71'],['這個月的飲食都花在哪幾家？','那上個月呢？']],
+  ['total','last','飲食','上個月的飲食花了 $4,009，共 2 筆，平均一筆 $2,005。比前一個月多 26%。',[],['x50','x72'],['上個月的飲食都花在哪幾家？','那這個月呢？']],
+  ['total','last','婚禮','上個月的婚禮花了 $60,000，共 1 筆，平均一筆 $60,000。',[],['x74'],['上個月的婚禮都花在哪幾家？','那這個月呢？']],
+  ['total','all','飲食','全部期間的飲食花了 $42,347，共 19 筆，平均一筆 $2,229。',[],['x10','x14','x18','x2','x22','x26','x30','x34','x38','x42','x46','x50','x54','x6','x63','x64','x70','x71','x72'],['全部期間的飲食都花在哪幾家？','那這個月呢？']],
+  ['total','range','飲食','10/10 ～ 11/10 的飲食花了 $4,820，共 4 筆，平均一筆 $1,205。',[],['x50','x63','x64','x72'],['10/10 ～ 11/10 的飲食都花在哪幾家？','那這個月呢？']],
+  ['top_merchant','month','飲食','這個月的飲食花最多的店家是小吃店，$3,293。',[['小吃店','$3,293'],['好鄰居','$700'],['Cafe Uno','$120'],['早餐店','$111'],['cafe uno','$88']],['x54'],['這個月的飲食最大的三筆？','那上個月呢？']],
+  ['top_merchant','last','飲食','上個月的飲食花最多的店家是小吃店，$3,232。',[['小吃店','$3,232'],['好鄰居','$777']],['x50'],['上個月的飲食最大的三筆？','那這個月呢？']],
+  ['top_merchant','last','婚禮','上個月的婚禮花最多的店家是婚宴會館，$60,000。含專案。',[['婚宴會館','$60,000']],['x74'],['上個月的婚禮最大的三筆？','那這個月呢？']],
+  ['top_merchant','all','飲食','全部期間的飲食花最多的店家是小吃店，$40,551。',[['小吃店','$40,551'],['好鄰居','$1,477'],['Cafe Uno','$120'],['早餐店','$111'],['cafe uno','$88']],['x10','x14','x18','x2','x22','x26','x30','x34','x38','x42','x46','x50','x54','x6'],['全部期間的飲食最大的三筆？','那這個月呢？']],
+  ['top_merchant','range','飲食','10/10 ～ 11/10 的飲食花最多的店家是小吃店，$3,232。',[['小吃店','$3,232'],['好鄰居','$1,477'],['早餐店','$111']],['x50'],['10/10 ～ 11/10 的飲食最大的三筆？','那這個月呢？']],
+  ['largest','month','飲食','這個月的飲食最大的 3 筆，合計 $4,113。',[['小吃店 · 11/12 週四','$3,293'],['好鄰居 · 11/9 週一','$700'],['Cafe Uno · 昨天','$120']],['x54','x64','x70'],['那上個月呢？']],
+  ['largest','last','飲食','上個月的飲食最大的 2 筆，合計 $4,009。',[['小吃店 · 10/12 週一','$3,232'],['好鄰居 · 10/14 週三','$777']],['x50','x72'],['那這個月呢？']],
+  ['largest','last','婚禮','上個月的婚禮最大的 1 筆，合計 $60,000。',[['婚宴會館 · 10/25 週日','$60,000']],['x74'],['那這個月呢？']],
+  ['largest','all','飲食','全部期間的飲食最大的 3 筆，合計 $9,696。',[['小吃店 · 11/12 週四','$3,293'],['小吃店 · 10/12 週一','$3,232'],['小吃店 · 9/12 週六','$3,171']],['x46','x50','x54'],['那這個月呢？']],
+  ['largest','range','飲食','10/10 ～ 11/10 的飲食最大的 3 筆，合計 $4,709。',[['小吃店 · 10/12 週一','$3,232'],['好鄰居 · 10/14 週三','$777'],['好鄰居 · 11/9 週一','$700']],['x50','x64','x72'],['那這個月呢？']],
+  ['income','month','薪水','這個月的薪水的收入是 $50,000，共 1 筆。',[['薪水','$50,000']],['x56'],['那上個月呢？']],
+  ['income','last','薪水','上個月的薪水的收入是 $50,000，共 1 筆。',[['薪水','$50,000']],['x52'],['那這個月呢？']],
+  ['income','all','薪水','全部期間的薪水的收入是 $700,000，共 14 筆。',[['薪水','$700,000']],['x12','x16','x20','x24','x28','x32','x36','x4','x40','x44','x48','x52','x56','x8'],['那這個月呢？']],
+  ['income','range','薪水','10/10 ～ 11/10 的薪水的收入是 $50,000，共 1 筆。',[['薪水','$50,000']],['x56'],['那這個月呢？']],
+  ['compare','month','飲食','這個月到今天的飲食是 $4,312，上個月同期是 $4,009，多 8%。上個月整個月是 $4,009。',[['這個月到今天','$4,312'],['上個月同期','$4,009']],['x54','x63','x64','x70','x71'],['這個月的飲食都花在哪幾家？']],
+  ['compare','last','飲食','上個月的飲食是 $4,009，9 月是 $3,171，多 26%。',[['上個月','$4,009'],['9 月','$3,171']],['x50','x72'],['上個月的飲食都花在哪幾家？']],
+  ['compare','last','婚禮','上個月的婚禮是 $60,000，9 月是 $0。',[['上個月','$60,000'],['9 月','$0']],['x74'],['上個月的婚禮都花在哪幾家？']],
+  ['compare','range','飲食','10/10 ～ 11/10的飲食是 $4,820，9/8 ～ 10/9是 $3,171，多 52%。',[['10/10 ～ 11/10','$4,820'],['9/8 ～ 10/9','$3,171']],['x50','x63','x64','x72'],['10/10 ～ 11/10 的飲食都花在哪幾家？']]
+];
 
 const CASES = {
   /** AC2. */
@@ -278,7 +311,11 @@ const CASES = {
       assert.strictEqual(m.a.total, total(want), label);
       assert.strictEqual(m.n, want.length, label + ': N');
       assert.deepStrictEqual(listed(p), ids(want), label + ': the list');
-      if (want.length) assert.ok(m.text.includes((f.category || f.merchant ? '花了 ' : '是 ') + usd(total(want)) + '，共 ' + want.filter(spent).length + ' 筆'), label + m.text);
+      // Several categories: one bar each, the largest first, and they add up to the total.
+      const parts = named(f).length > 1 && want.length ? named(f).map(c => [c, total(want.filter(t => t.cat === c))]).sort((a, b) => b[1] - a[1]) : [];
+      assert.deepStrictEqual(m.bars, parts.map(([c, n]) => [c, usd(n)]), label + ': the bars');
+      assert.strictEqual(m.a.bars.reduce((x, b) => x + b.amount, 0), parts.length ? m.a.total : 0, label);
+      if (want.length) assert.ok(m.text.includes((named(f).length || f.merchant ? '花了 ' : '是 ') + usd(total(want)) + '，共 ' + want.filter(spent).length + ' 筆'), label + m.text);
       else assert.ok(m.text.includes('沒有支出紀錄'), label);
       // largest: the same rows without refunds, by amount and then newest first.
       const big = want.filter(spent).sort((a, b) => b.amount - a.amount || (key(a) < key(b) ? 1 : key(a) > key(b) ? -1 : a.rowId < b.rowId ? -1 : 1)).slice(0, 4);
@@ -315,6 +352,164 @@ const CASES = {
     m = asked(eq, Object.assign({ kind: 'largest', count: 20 }, NOV));
     assert.deepStrictEqual(m.bars.map(b => b[0][0]), ['丙', '乙', '甲']);
     assert.ok(m.text.includes('最大的 3 筆'));
+  },
+
+  /** #129 AC9: one category answers as it did before a query could hold several. Recorded from that code. */
+  oneCategoryAsBefore() {
+    const WHEN = { month: NOV, last: OCT, all: { unit: 'all' }, range: { unit: 'range', start: '2026-10-10', end: '2026-11-10' } };
+    RECORDED.forEach(([kind, when, category, text, bars, rows, chips]) => {
+      const p = open(), m = asked(p, Object.assign({ kind, categories: [category] }, WHEN[when])), label = [kind, when, category].join(' ');
+      assert.deepStrictEqual([m.text, m.bars, ids(m.a.rows), m.chips], [text, bars, rows, chips], label);
+      assert.ok(!p.document.querySelector('.ai-note') && !p.document.querySelector('.ai-seg'), label);
+    });
+  },
+
+  /** #129 AC7, AC10: several categories, word for word. */
+  severalCategories() {
+    const p = open(), rows = wire(p.TXNS), all = { unit: 'all' };
+    let m = asked(p, Object.assign({ kind: 'total', categories: ['交通', '家居', '數位'] }, NOV));
+    // 5781 and 1500 are 家居, 1969 is 交通, 390 is 數位.
+    assert.strictEqual(m.text, '這個月的交通、家居、數位花了 $9,640，共 4 筆，平均一筆 $2,410。');
+    assert.deepStrictEqual(m.bars, [['家居', '$7,281'], ['交通', '$1,969'], ['數位', '$390']]);
+    assert.deepStrictEqual(Array.from(m.a.bars, b => b.color), Array(3).fill('#a9bae4'), 'the colour of the screens');
+    assert.deepStrictEqual(m.chips, ['不含家居呢？', '這個月的交通、家居、數位都花在哪幾家？', '那上個月呢？']);
+    assert.deepStrictEqual(wire(m.a.next[0].query.categories), ['交通', '數位']);
+    // All ten, those without a row as $0.
+    m = asked(p, Object.assign({ kind: 'total', categories: TEN.slice(0, 7) }, all));
+    assert.strictEqual(m.bars.length, 7);
+    const q = open({ over: { projects: PROJECTS, accounts: ['富邦', '國泰'], categories: TEN } });
+    m = asked(q, Object.assign({ kind: 'total', categories: TEN }, all));
+    const want = expected(rows, { categories: TEN }, '0', '9');
+    assert.strictEqual(m.a.total, total(want)); assert.strictEqual(m.bars.length, 10);
+    assert.strictEqual(m.a.bars.reduce((x, b) => x + b.amount, 0), total(want));
+    assert.deepStrictEqual(m.bars.slice(-3), [['空的', '$0'], ['也是空的', '$0'], ['薪水', '$0']]);
+    // No rows at all: no bars.
+    m = asked(q, { kind: 'total', categories: ['空的', '也是空的'], unit: 'all' });
+    assert.deepStrictEqual([m.text, m.bars, m.chips], ['全部期間的空的、也是空的沒有支出紀錄。', [], ['那這個月呢？']]);
+    // The other kinds take the list and draw the bars they always draw.
+    m = asked(p, Object.assign({ kind: 'top_merchant', categories: ['飲食', '未分類'] }, NOV));
+    assert.deepStrictEqual(m.bars, [['小吃店', '$3,293'], ['好鄰居', '$700'], ['雜貨鋪', '$640'], ['Cafe Uno', '$120'], ['早餐店', '$111']]);
+    m = asked(p, Object.assign({ kind: 'income', categories: ['薪水', '利息'] }, NOV));
+    assert.strictEqual(m.text, '這個月的薪水、利息的收入是 $51,200，共 2 筆。');
+    assert.strictEqual(asked(p, Object.assign({ kind: 'largest', count: 2, categories: ['交通', '家居'] }, NOV)).text, '這個月的交通、家居最大的 2 筆，合計 $7,750。');
+    assert.ok(!/q\.category\b/.test(fs.readFileSync(path.join(SIDEBAR, 'ToolPanel.html'), 'utf8')), 'nothing reads the old field');
+  },
+
+  /** #129 AC10: the note about the word; the page draws it as text. */
+  wordNote() {
+    const p = open(), notes = () => p.document.querySelectorAll('.ai-item').pop().querySelectorAll('.ai-note').map(x => x.textContent);
+    asked(p, Object.assign({ kind: 'total', categories: ['交通', '家居', '數位'] }, NOV), { word: '雜<b>支' });
+    assert.deepStrictEqual(notes(), ['「雜<b>支」算成這三類。']); assert.ok(!p.$('ai-talk').innerHTML.includes('<b>支'));
+    ['兩', '三', '四', '五', '六', '七'].forEach((n, i) => { asked(p, Object.assign({ kind: 'total', categories: TEN.slice(0, i + 2) }, NOV), { word: '雜支' }); assert.deepStrictEqual(notes(), ['「雜支」算成這' + n + '類。']); });
+    asked(p, Object.assign({ kind: 'total', categories: ['交通'] }, NOV), { word: '雜支' }); assert.deepStrictEqual(notes(), []);
+    asked(p, { kind: 'total', categories: ['交通', '家居'] }, { word: '雜支', assumed: true });
+    assert.deepStrictEqual(notes(), ['你沒說期間，可以在這裡切換。', '「雜支」算成這兩類。'], 'the period first');
+  },
+
+  /** #129 AC11: 不含…呢？ */
+  withoutOne() {
+    const R = (cat, ...amounts) => amounts.map(a => row('2026-11-02', a, '甲', cat));
+    const chips = (rows, categories) => asked(open({ rows, over: { projects: PROJECTS, accounts: ['富邦'], categories } }), Object.assign({ kind: 'total', categories }, NOV)).chips;
+    assert.strictEqual(chips([...R('甲類', 900), ...R('乙類', 1, 2, 3), ...R('丙類', 50, 60)], ['甲類', '乙類', '丙類'])[0], '不含乙類呢？', 'the most transactions, not the most money');
+    assert.ok(!chips([...R('甲類', 900), ...R('乙類', 1, 2)], ['甲類', '乙類', '丙類'])[0].includes('不含'), 'one with spending would remain');
+    assert.ok(!chips([...R('甲類', 900), ...R('乙類', 1, 2), ...R('丙類', 0)], ['甲類', '乙類', '丙類'])[0].includes('不含'), 'a row of $0 is no spending');
+    assert.ok(!chips([...R('甲類', 900), ...R('乙類', 1)], ['甲類', '乙類'])[0].includes('不含'));
+    // Ten long names: what could not be asked is not suggested.
+    const long = TEN.map((n, i) => '類'.repeat(58) + i), got = chips(long.flatMap(n => R(n, 5)), long);
+    assert.deepStrictEqual(got, ['不含' + long[0] + '呢？', '那上個月呢？']);
+  },
+
+  /** #129 AC5: the switch of an assumed period. */
+  switchPeriod() {
+    const seg = (p, i, to) => p.document.querySelectorAll('.ai-item')[i].querySelector('[data-askperiod="' + to + '"]');
+    const pressed = (p, i) => p.document.querySelectorAll('.ai-item')[i].querySelectorAll('[data-askperiod]').map(b => b.getAttribute('aria-pressed')).join();
+    const sent = p => JSON.parse(p.last('askLedger').args[0]);
+    [false, true].forEach(safari => SUBJECTS.forEach(f => {
+      const p = open({ costs: pack(totals([DEC, 1, 0.05])) }), rows = wire(p.TXNS), label = JSON.stringify(f);
+      const query = valid(p, Object.assign({ kind: 'total' }, f));
+      send(p, '問題'); p.last('askLedger').success({ ok: true, query, today: p.todayKey(), marks: { assumed: true, recent: false, word: null }, cost: 0.05, costs: totals([DEC, 2, 0.1]) });
+      const box = p.document.querySelector('.ai-seg'), calls = p.sent('askLedger').length, costs = [month(p), lastLine(p), p.ASK.costs.length];
+      assert.deepStrictEqual([box.getAttribute('role'), box.getAttribute('aria-label'), box.textContent], ['group', '期間', '這個月全部期間']);
+      const check = (from, to, on, name) => {
+        const want = expected(rows, f, from, to), m = newest(p), a = p.askAnswer(p.ASK.items[0].query);
+        assert.strictEqual(a.total, total(want), label); assert.strictEqual(m.n, want.length, label);
+        assert.ok(m.text.startsWith(name) && (!want.length || m.text.includes(usd(total(want)) + '，共')), label + m.text);
+        assert.strictEqual(pressed(p, 0), on); assert.deepStrictEqual(listed(p), ids(want), label + ': the list');
+        assert.ok(m.all.includes('你沒說期間，可以在這裡切換。'));
+      };
+      check('2026-11-01', '2026-11-30', 'true,false', '這個月');
+      p.$('page-scroll').scrollTop = 120;
+      p.tap(seg(p, 0, 'all'), safari);
+      assert.ok(p.document.activeElement === seg(p, 0, 'all'), 'the focus is on the pressed segment');
+      assert.strictEqual(p.$('page-scroll').scrollTop, 120, 'the page does not jump');
+      assert.strictEqual(p.$('ai-live').textContent, newest(p).text, 'the new answer is announced');
+      check('0', '9', 'false,true', '全部期間');
+      p.tap(seg(p, 0, 'month'), safari); check('2026-11-01', '2026-11-30', 'true,false', '這個月');
+      p.tap(seg(p, 0, 'month'), safari); check('2026-11-01', '2026-11-30', 'true,false', '這個月');
+      assert.deepStrictEqual([p.sent('askLedger').length, month(p), lastLine(p), p.ASK.costs.length], [calls].concat(costs), 'nothing is sent and nothing costs');
+    }));
+
+    // Chips and the next question go on with the chosen period.
+    let p = open(); asked(p, { kind: 'total', categories: ['飲食'] }, { assumed: true });
+    assert.strictEqual(newest(p).chips[0], '這個月的飲食都花在哪幾家？');
+    p.tap(seg(p, 0, 'all'));
+    assert.deepStrictEqual(newest(p).chips, ['全部期間的飲食都花在哪幾家？', '那這個月呢？']);
+    send(p, '都花在哪幾家？'); assert.deepStrictEqual([sent(p).previous.unit, sent(p).previous.start, sent(p).previous.categories], ['all', null, ['飲食']]);
+    assert.ok(!/assumed|marks|word/.test(p.last('askLedger').args[0]));
+    // It fails; the answer it follows on is switched back: 重試 goes on with that.
+    p.last('askLedger').success({ ok: false, reason: 'quota', today: p.todayKey() });
+    p.tap(seg(p, 0, 'month')); p.tap(newest(p).retry);
+    assert.deepStrictEqual([sent(p).question, sent(p).previous.unit, sent(p).previous.start], ['都花在哪幾家？', 'month', '2026-11-01']);
+    // An answer further up: the next question is not about it.
+    reply(p, valid(p, Object.assign({ kind: 'top_merchant', category: '飲食' }, NOV)));
+    const now = wire(p.ASK.prev);
+    p.tap(seg(p, 0, 'all')); assert.deepStrictEqual(wire(p.ASK.prev), now);
+    assert.ok(p.document.querySelectorAll('.ai-item')[0].textContent.includes('全部期間的飲食花了'));
+    send(p, '再來'); assert.deepStrictEqual(sent(p).previous, now);
+    // Two assumed answers are switched each on its own.
+    p = open(); asked(p, { kind: 'total' }, { assumed: true }); asked(p, { kind: 'income' }, { assumed: true });
+    p.tap(seg(p, 1, 'all')); assert.deepStrictEqual([pressed(p, 0), pressed(p, 1)], ['true,false', 'false,true']);
+    assert.ok(newest(p).text.startsWith('全部期間的收入是'));
+  },
+
+  /** #129 AC6: where note and switch appear, and while rows are missing. */
+  switchShown() {
+    const has = p => [!!p.document.querySelector('.ai-seg'), p.$('ai-talk').textContent.includes('你沒說期間')];
+    ['total', 'top_category', 'top_merchant', 'largest', 'income'].forEach(kind => {
+      const p = open(); asked(p, { kind }, { assumed: true }); assert.deepStrictEqual(has(p), [true, true], kind);
+      const before = newest(p).text; p.tap(p.document.querySelector('[data-askperiod="all"]'));
+      assert.ok(before.startsWith('這個月') && newest(p).text.startsWith('全部期間'), kind);
+      const q = open(); asked(q, Object.assign({ kind }, NOV)); assert.deepStrictEqual(has(q), [false, false], kind + ' with a period');
+    });
+    ['pace', 'subscriptions', 'compare'].forEach(kind => { const p = open(); asked(p, { kind }, { assumed: true }); assert.deepStrictEqual(has(p), [false, false], kind); });
+
+    // The loaded months hold this month only: the other answer waits, then fails, and both can be left.
+    const rows = ledger(), p = open({ rows: rows.filter(t => key(t) >= '2026-05-01'), over: { olderFp: 'fp', complete: false, before: { y: 2026, m: 5 } } });
+    const tap = to => p.tap(p.document.querySelector('[data-askperiod="' + to + '"]')), text = () => newest(p).all;
+    asked(p, { kind: 'total' }, { assumed: true }); tap('all');
+    assert.ok(text().includes('載入完整歷史中…') && !/\$/.test(text())); assert.deepStrictEqual(has(p), [true, true]);
+    assert.ok(p.$('ai-live').textContent.includes('載入完整歷史中'));
+    tap('month'); assert.ok(text().includes('這個月的日常支出是 $')); tap('all');
+    p.HISTORY.failed = '逾時'; p.render();
+    assert.ok(text().includes('目前只有 2026/5 起的交易') && p.document.querySelector('.ai-b [data-hretry]')); assert.deepStrictEqual(has(p), [true, true]);
+    tap('month'); assert.ok(text().includes('這個月的日常支出是 $')); tap('all');
+    p.HISTORY = { complete: true, before: null, loadedFp: 'fp', loading: false, failed: null };
+    rows.filter(t => key(t) < '2026-05-01').forEach(t => p.TXNS.push(t)); p.render();
+    assert.ok(text().includes('全部期間的日常支出是 ' + usd(total(expected(rows, {}, '0', '9')))));
+  },
+
+  /** #129: 最近 says what it means, without a year in its own dates and with one where Gemini reads them. */
+  recentAnswer() {
+    const now = [2027, 1, 5], rows = [row('2026-12-06', 9, '甲', '飲食'), row('2026-12-07', 100, '甲', '飲食'), row('2027-01-05', 200, '乙', '家居')];
+    const p = open({ now, rows }), raw = { unit: 'range', start: '2026-12-07', end: '2027-01-05' };
+    let m = asked(p, Object.assign({ kind: 'total' }, raw), { recent: true });
+    assert.strictEqual(m.text, '12/7 ～ 1/5 的日常支出是 $300，共 2 筆，平均一筆 $150。');
+    assert.ok(m.all.includes('「最近」算最近 30 天。') && !p.document.querySelector('.ai-seg'));
+    assert.deepStrictEqual(m.chips, ['2026/12/7 ～ 1/5 都花在哪幾家？', '那這個月呢？']);
+    p.tap(m.rows); assert.strictEqual(p.listModel().title, '12/7 ～ 1/5 的日常支出'); p.openList = null; p.render();
+    ['top_category', 'top_merchant', 'largest', 'compare'].forEach(kind => assert.ok(asked(p, Object.assign({ kind }, raw), { recent: true }).text.startsWith('12/7 ～ 1/5'), kind));
+    m = asked(p, Object.assign({ kind: 'total' }, raw));
+    assert.ok(m.text.startsWith('2026/12/7 ～ 1/5 ') && !m.all.includes('最近'), 'another range keeps its year');
   },
 
   /** AC12: the message and its list follow an edit and a deletion. */
@@ -483,7 +678,7 @@ const CASES = {
       SUBJECTS.forEach(f => {
         const ctx = { today: '2026-11-15', question: f.merchant || '', categories: wire(p.distinctCats()).filter(c => c !== '退款'), projects: ['婚禮'], accounts: ['富邦', '國泰'], previous: null };
         const out = wire(server.askQuery_(Object.assign({ kind }, when, f), ctx, false)); if (!out.ok) return;
-        const a = p.askAnswer(out.query); assert.ok(a && a.next.length <= 2 && a.bars.length <= 5);
+        const a = p.askAnswer(out.query); assert.ok(a && a.next.length <= (kind === 'total' && named(f).length > 1 ? 3 : 2) && a.bars.length <= 5);
         a.next.forEach(x => {
           n++; const again = wire(server.askQuery_(wire(x.query), ctx, true));
           assert.ok(again.ok, x.text + JSON.stringify(x.query));
